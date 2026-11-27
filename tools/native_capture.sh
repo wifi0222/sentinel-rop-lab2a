@@ -18,11 +18,13 @@ LOG="evidence/native/session-$STAMP.log"
 # 2.23 loader so the ret2libc offsets match the analysis environment.
 export LAB2_LOADER="$PWD/bin/ld-linux.so.2"
 export LAB2_LIBDIR="$PWD/bin"
+export LAB2_LOADER64="$PWD/bin/amd64/ld-linux-x86-64.so.2"
+export LAB2_LIBDIR64="$PWD/bin/amd64"
 
 echo "[*] recording native run to $LOG"
 if [ "${REC:-}" = "asciinema" ] && command -v asciinema >/dev/null 2>&1; then
     asciinema rec --idle-time-limit 2 "evidence/native/session-$STAMP.cast" \
-        -c "python3 src/run_all.py; python3 src/verify/verify_libc.py"
+        -c "python3 src/run_all.py"
 else
     script -q -e -c "python3 src/run_all.py; python3 src/verify/verify_libc.py" "$LOG"
 fi

@@ -83,11 +83,13 @@ def render(lines: list[str], title: str, font_size: int = 20) -> Image.Image:
     return img
 
 
-def build(events: list[tuple[float, str]], out: Path, title: str) -> None:
+def build(events: list[tuple[float, str]], out: Path, title: str, speed: float = 1.0) -> None:
     import imageio_ffmpeg
 
     if not events:
         raise SystemExit("[!] empty recording")
+    if speed != 1.0:
+        events = [(t / speed, s) for t, s in events]
     end = events[-1][0] + 2.0
     writer = imageio_ffmpeg.write_frames(
         str(out), (W, H), fps=FPS, codec="libx264", pix_fmt_out="yuv420p",
@@ -120,9 +122,11 @@ def main() -> int:
     ap.add_argument("-o", "--out", type=Path, default=Path("docs/play_native.mp4"))
     ap.add_argument("--plain", action="store_true", help="treat input as a script(1) typescript")
     ap.add_argument("--title", default="lab2a - native run")
+    ap.add_argument("--speed", type=float, default=1.0,
+                    help="playback speed factor (<1 = slower)")
     args = ap.parse_args()
     events = parse_cast(args.cast)
-    build(events, args.out, args.title)
+    build(events, args.out, args.title, args.speed)
     return 0
 
 

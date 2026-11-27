@@ -71,11 +71,15 @@ CHALLENGES: Dict[str, Dict[str, int]] = {
 SHA256: Dict[str, str] = {}
 
 
+SPECIAL_BINARIES = {
+    "ret2dlresolve": "advanced/main_partial_relro_32",
+    "ret2csu": "advanced/pwn100",
+}
+
+
 def binary(name: str) -> Path:
-    """Absolute path of a target binary (``ret2dlresolve`` lives in bin/advanced)."""
-    if name == "ret2dlresolve":
-        return BIN_DIR / "advanced" / "main_partial_relro_32"
-    return BIN_DIR / name
+    """Absolute path of a target binary (some live in bin/advanced)."""
+    return BIN_DIR / SPECIAL_BINARIES.get(name, name)
 
 
 def sha256(path: Path) -> str:

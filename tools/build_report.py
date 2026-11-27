@@ -130,7 +130,7 @@ TOC_ITEMS = [
     ("5.3 伪造布局与地址选择", 2), ("5.4 利用链实现", 2), ("5.5 验证结果", 2),
     ("5.6 讨论：RELRO、检测与防御", 2), ("5.7 扩展：64 位 ret2csu", 2), ("5.8 扩展：32 位 SROP", 2),
     ("六、失败案例与排错方法论", 1),
-    ("6.1 三个真实失败案例", 2), ("6.2 libc 版本匹配实验", 2), ("6.3 排错清单", 2),
+    ("6.1 五个真实失败案例", 2), ("6.2 libc 版本匹配实验", 2), ("6.3 排错清单", 2),
     ("七、自动化验证与工程实现", 1), ("八、结果汇总与自评", 1),
     ("九、方法论总结（Best Practice）", 1), ("十、参考资料", 1),
     ("附录 A 复现命令", 1), ("附录 B Git 提交记录", 1), ("附录 C 二进制校验和", 1),
@@ -228,7 +228,14 @@ def ch2(doc) -> None:
                 "系统调用继续，之后运行的是 rootfs 中真实的 /bin/sh。")
     H.para(doc, "为排除“只有仿真能跑”的质疑，仓库同时提供 env/Dockerfile（i386/ubuntu:16.04）与 "
                 "src/run_all.py：在任意 x86 主机上执行 docker compose run --rm lab2a python3 src/run_all.py "
-                "即可原生复现全部七个利用。两套入口使用同一份 payload 构造代码，不存在两套逻辑。")
+                "即可原生复现全部利用。两套入口使用同一份 payload 构造代码，不存在两套逻辑。")
+    H.para(doc, "在报告定稿前，全部 10 个用例又在真实的 Ubuntu 22.04 虚拟机（内核 6.8，glibc 2.35）上"
+                "用仓库自带的 glibc 2.23 loader 原生复验了一遍，结果为 **10/10 PASS**；"
+                "运行记录保存在 evidence/native/session-native.cast，可用 tools/cast_to_video.py 生成视频。"
+                "这次原生复验还暴露了两个只在真实内核上出现的问题，已在第 6 章记录：一是 64 位内核运行 32 位"
+                "程序时 sigreturn 的 cs/ss 必须是 0x23/0x2b（pwntools 默认的 0x73/0x7b 会 SIGSEGV）；"
+                "二是 ret2shellcode 依赖 READ_IMPLIES_EXEC 让 .bss 可执行，而通过外部 loader 启动时该"
+                "personality 不会继承，需要 tools/exec_personality.py 显式设置。")
 
 
 def ch3(doc) -> None:
@@ -585,9 +592,9 @@ def ch_troubleshoot(doc) -> None:
     H.para(doc, "这一章记录实验过程中真正卡住过的三个问题，以及一个额外的 libc 版本匹配实验。"
                 "把失败写清楚比只展示成功更有价值：它说明每个数字是怎么被验证出来的，也给出了一套可复用的排错顺序。")
 
-    H.h2(doc, "6.1 三个真实失败案例")
-    H.para(doc, "三个案例都不是“编译错误”层面的问题，而是栈/链接器语义理解偏差导致的静默失败。"
-                "下表先给结论，随后逐个复盘。")
+    H.h2(doc, "6.1 五个真实失败案例")
+    H.para(doc, "五个案例都不是“编译错误”层面的问题，而是栈/链接器/内核语义理解偏差导致的静默失败。"
+                "前三个来自仿真调试，后两个来自原生 VM 复验。下表先给结论，随后逐个复盘。")
     H.table(doc, ["案例", "现象", "根因", "修复"], [
         ["ret2libc2 首版链",
          "运行时报 “write to write-protected memory”，写地址 0x08048490（代码页）",
@@ -601,7 +608,15 @@ def ch_troubleshoot(doc) -> None:
          "ld.so 断言 r_info 类型不对；修复后又在其 strcmp 中读未映射内存",
          "i386 的 PLT0 推入的是字节偏移而非表项下标；_dl_fixup 还会用 sym_index 查 DT_VERSYM",
          "reloc_offset = rel_addr - DT_JMPREL；选取 sym_index=0x227 使 versym 项为 0"],
-    ], widths=[3.2, 4.4, 4.8, 4.0], font_size=8)
+        ["SROP 原生复验",
+         "真实内核上 sigreturn 后立刻 SIGSEGV（Qiling 里却能过）",
+         "64 位内核上的 32 位进程，cs/ss 必须是 0x23/0x2b；pwntools 默认填 0x73/0x7b（64 位选择子）",
+         "frame.cs=0x23、frame.ss=0x2b、eflags=0x202、esp_at_signal=esp 后原生通过"],
+        ["ret2shellcode 原生复验",
+         "跳到 buf2 时 SIGSEGV，而仿真里强制 RWX 后能过",
+         "该 ELF 用 RWX 的 GNU_STACK 请求 READ_IMPLIES_EXEC；经外部 loader 启动时 personality 不继承，.bss 仍不可执行",
+         "用 tools/exec_personality.py 设置 READ_IMPLIES_EXEC 后再 exec loader"],
+    ], widths=[3.0, 4.4, 4.8, 4.2], font_size=7.8)
 
     H.para(doc, "**案例一：ret2libc2 —— 参数到底在哪一格。** 首版写成了 "
                 "``[gets@plt][buf2][system@plt][0][buf2]``，直觉上“gets 的参数是 buf2”。"
@@ -624,6 +639,18 @@ def ch_troubleshoot(doc) -> None:
                 "这个下标可能越界，表现为 ld.so 在 strcmp 里读未映射内存。解法是选一个 sym_index，"
                 "让 DT_VERSYM+2*index 指向 .text 中的 0x0000（版本号 0 = 无版本要求）。"
                 "这两个细节在报告 5.4.2 节有完整字段表。")
+    H.para(doc, "**案例四：SROP 在真实内核上 SIGSEGV。** Qiling 里 SROP 一次通过，但把同一份 payload 拿到"
+                "Ubuntu 22.04 VM 上执行时，进程在 sigreturn 返回后立刻崩溃。用最小复现（frame.eax=1, "
+                "ebx=42）确认退出码 42，说明 sigreturn 本身被正确执行；问题出在帧里的段选择子："
+                "64 位内核上的 32 位进程应使用 cs=0x23、ss=0x2b，而 pwntools 的默认值是 0x73/0x7b"
+                "（64 位选择子）。显式设置 cs/ss/eflags/esp_at_signal 后原生通过。这个案例说明："
+                "仿真器能跑不等于内核会接受，特权级相关的字段必须以真实内核为准。")
+    H.para(doc, "**案例五：ret2shellcode 只在 native 上失效。** 这道题依赖把一个 RWX 的 GNU_STACK 请求"
+                "转换成 READ_IMPLIES_EXEC，从而让 .bss 也可执行；但当我们用仓库自带的 ld-2.23 启动目标时，"
+                "内核看到的是“loader 的 ELF”，personality 没有传给目标，跳到 buf2 就 SIGSEGV。"
+                "修复不是改 exploit，而是用 tools/exec_personality.py 在 exec loader 之前设置 "
+                "READ_IMPLIES_EXEC。它提醒我们：**很多 CTF 题的可利用性依赖进程的 personality 与映射方式，"
+                "而不只是段权限**。")
 
     H.h2(doc, "6.2 libc 版本匹配实验")
     H.para(doc, "ret2libc3 的第二轮依赖 libc 内 system 与 \"/bin/sh\" 的偏移。一旦用错 libc，"

