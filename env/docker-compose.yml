@@ -1,0 +1,16 @@
+version: "3.8"
+
+services:
+  lab2a:
+    build:
+      context: ..
+      dockerfile: env/Dockerfile
+    image: lab2a:latest
+    volumes:
+      - ..:/work
+    working_dir: /work
+    stdin_open: true
+    tty: true
+    # keep a stable libc for the ret2libc challenges
+    environment:
+      - LANG=C.UTF-8
