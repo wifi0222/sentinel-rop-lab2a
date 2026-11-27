@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Frame cache for the video builder
+evidence/frames/
+
+# Root filesystem for the emulator (~140 MB, download with env/make_rootfs.py)
+env/rootfs1604/
+env/ubuntu-base-16.04.6-base-i386.tar.gz
+
+# Generated submission package
+submission/
+
+# Editors / OS
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini
+
+# Personal config (copy from student.example.json)
+student.json
