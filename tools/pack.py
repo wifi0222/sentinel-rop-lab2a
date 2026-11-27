@@ -73,7 +73,7 @@ def build(st: dict) -> Path:
     # supporting material belongs with the code as well
     (src_dir / "docs").mkdir(exist_ok=True)
     for extra in ("report.docx", "slides.pptx", "NATIVE_RECORD.md", "REAL_CAPTURE.md",
-                  "SUBMIT.md", "play_native.mp4"):
+                  "SUBMIT.md", "narration.md", "play_native.mp4"):
         src = LAB_ROOT / "docs" / extra
         if src.is_file():
             shutil.copy2(src, src_dir / "docs" / extra)
