@@ -128,10 +128,14 @@ def main() -> int:
         st["student_id"] = args.student_id
     if "X" in st["student_id"]:
         print("[!] student_id still looks like a placeholder; edit student.json first")
-    for needed in ("docs/report.pdf", "docs/play.mp4", "docs/report.docx"):
+    video_ok = any((LAB_ROOT / v).is_file() for v in ("docs/play_real.mp4", "docs/play.mp4"))
+    for needed in ("docs/report.pdf", "docs/report.docx"):
         if not (LAB_ROOT / needed).is_file():
-            print(f"[!] missing {needed}; run make report / make video first")
+            print(f"[!] missing {needed}; run make report first")
             return 1
+    if not video_ok:
+        print("[!] missing docs/play_real.mp4 or docs/play.mp4; record or render a video first")
+        return 1
     zip_path = build(st)
     inspect(zip_path)
     print(f"[=] ready: {zip_path}")
