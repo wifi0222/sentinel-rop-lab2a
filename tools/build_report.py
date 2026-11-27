@@ -576,10 +576,11 @@ def appendix(doc, st: dict) -> None:
         H.para(doc, "仓库地址：" + st["git_url"] + "；提交记录见仓库历史。（构建本报告时尚未执行 git init，"
                     "最终提交后可在仓库中查看完整记录。）")
 
+    H.page_break(doc)
     H.h1(doc, "附录 C 二进制校验和")
     sums = (LAB_ROOT / "bin" / "SHA256SUMS")
     if sums.is_file():
-        H.code(doc, sums.read_text(encoding="utf-8").strip(), size=8)
+        H.code(doc, sums.read_text(encoding="utf-8").strip(), size=7.5)
     H.para(doc, "校验方法：sha256sum -c bin/SHA256SUMS。")
 
 
