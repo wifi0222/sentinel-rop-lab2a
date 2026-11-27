@@ -1,0 +1,266 @@
+===== ret2text @ D:\研究生\软件安全\lab2\bin\ret2text =====
+i386 ET_EXEC | NX=True PIE=False RELRO=Partial Canary=False static=False
+--- main @ 0x8048648 ---
+0x08048648: push     ebp
+0x08048649: mov      ebp, esp
+0x0804864b: and      esp, 0xfffffff0
+0x0804864e: add      esp, -0x80
+0x08048651: mov      eax, dword ptr [0x804a060]
+0x08048656: mov      dword ptr [esp + 0xc], 0
+0x0804865e: mov      dword ptr [esp + 8], 2
+0x08048666: mov      dword ptr [esp + 4], 0
+0x0804866e: mov      dword ptr [esp], eax
+0x08048671: call     0x80484d0
+0x08048676: mov      eax, dword ptr [0x804a040]
+0x0804867b: mov      dword ptr [esp + 0xc], 0
+0x08048683: mov      dword ptr [esp + 8], 1
+0x0804868b: mov      dword ptr [esp + 4], 0
+0x08048693: mov      dword ptr [esp], eax
+0x08048696: call     0x80484d0
+0x0804869b: mov      dword ptr [esp], 0x804876c
+0x080486a2: call     0x8048480
+0x080486a7: lea      eax, [esp + 0x1c]
+0x080486ab: mov      dword ptr [esp], eax
+0x080486ae: call     0x8048460
+0x080486b3: mov      dword ptr [esp], 0x80487a4
+0x080486ba: call     0x8048450
+0x080486bf: mov      eax, 0
+0x080486c4: leave    
+0x080486c5: ret      
+--- secure @ 0x80485fd ---
+0x080485fd: push     ebp
+0x080485fe: mov      ebp, esp
+0x08048600: sub      esp, 0x28
+0x08048603: mov      dword ptr [esp], 0
+0x0804860a: call     0x8048470
+0x0804860f: mov      dword ptr [esp], eax
+0x08048612: call     0x80484b0
+0x08048617: call     0x80484e0
+0x0804861c: mov      dword ptr [ebp - 0xc], eax
+0x0804861f: lea      eax, [ebp - 0x10]
+0x08048622: mov      dword ptr [esp + 4], eax
+0x08048626: mov      dword ptr [esp], 0x8048760
+0x0804862d: call     0x80484f0
+0x08048632: mov      eax, dword ptr [ebp - 0x10]
+0x08048635: cmp      eax, dword ptr [ebp - 0xc]
+0x08048638: jne      0x8048646
+0x0804863a: mov      dword ptr [esp], 0x8048763
+0x08048641: call     0x8048490
+0x08048646: leave    
+0x08048647: ret      
+
+===== ret2shellcode @ D:\研究生\软件安全\lab2\bin\ret2shellcode =====
+i386 ET_EXEC | NX=False PIE=False RELRO=Partial Canary=False static=False
+--- main @ 0x804852d ---
+0x0804852d: push     ebp
+0x0804852e: mov      ebp, esp
+0x08048530: and      esp, 0xfffffff0
+0x08048533: add      esp, -0x80
+0x08048536: mov      eax, dword ptr [0x804a060]
+0x0804853b: mov      dword ptr [esp + 0xc], 0
+0x08048543: mov      dword ptr [esp + 8], 2
+0x0804854b: mov      dword ptr [esp + 4], 0
+0x08048553: mov      dword ptr [esp], eax
+0x08048556: call     0x8048410
+0x0804855b: mov      eax, dword ptr [0x804a040]
+0x08048560: mov      dword ptr [esp + 0xc], 0
+0x08048568: mov      dword ptr [esp + 8], 1
+0x08048570: mov      dword ptr [esp + 4], 0
+0x08048578: mov      dword ptr [esp], eax
+0x0804857b: call     0x8048410
+0x08048580: mov      dword ptr [esp], 0x8048660
+0x08048587: call     0x80483e0
+0x0804858c: lea      eax, [esp + 0x1c]
+0x08048590: mov      dword ptr [esp], eax
+0x08048593: call     0x80483d0
+0x08048598: mov      dword ptr [esp + 8], 0x64
+0x080485a0: lea      eax, [esp + 0x1c]
+0x080485a4: mov      dword ptr [esp + 4], eax
+0x080485a8: mov      dword ptr [esp], 0x804a080
+0x080485af: call     0x8048420
+0x080485b4: mov      dword ptr [esp], 0x8048680
+0x080485bb: call     0x80483c0
+0x080485c0: mov      eax, 0
+0x080485c5: leave    
+0x080485c6: ret      
+
+===== ret2syscall @ D:\研究生\软件安全\lab2\bin\ret2syscall =====
+i386 ET_EXEC | NX=True PIE=False RELRO=Partial Canary=False static=True
+--- main @ 0x8048e24 ---
+0x08048e24: push     ebp
+0x08048e25: mov      ebp, esp
+0x08048e27: and      esp, 0xfffffff0
+0x08048e2a: add      esp, -0x80
+0x08048e2d: mov      eax, dword ptr [0x80ea4c0]
+0x08048e32: mov      dword ptr [esp + 0xc], 0
+0x08048e3a: mov      dword ptr [esp + 8], 2
+0x08048e42: mov      dword ptr [esp + 4], 0
+0x08048e4a: mov      dword ptr [esp], eax
+0x08048e4d: call     0x804f960
+0x08048e52: mov      eax, dword ptr [0x80ea4c4]
+0x08048e57: mov      dword ptr [esp + 0xc], 0
+0x08048e5f: mov      dword ptr [esp + 8], 1
+0x08048e67: mov      dword ptr [esp + 4], 0
+0x08048e6f: mov      dword ptr [esp], eax
+0x08048e72: call     0x804f960
+0x08048e77: mov      dword ptr [esp], 0x80be410
+0x08048e7e: call     0x804f7e0
+0x08048e83: mov      dword ptr [esp], 0x80be43b
+0x08048e8a: call     0x804f7e0
+0x08048e8f: lea      eax, [esp + 0x1c]
+0x08048e93: mov      dword ptr [esp], eax
+0x08048e96: call     0x804f650
+0x08048e9b: mov      eax, 0
+0x08048ea0: leave    
+0x08048ea1: ret      
+
+===== ret2libc1 @ D:\研究生\软件安全\lab2\bin\ret2libc1 =====
+i386 ET_EXEC | NX=True PIE=False RELRO=Partial Canary=False static=False
+--- main @ 0x8048618 ---
+0x08048618: push     ebp
+0x08048619: mov      ebp, esp
+0x0804861b: and      esp, 0xfffffff0
+0x0804861e: add      esp, -0x80
+0x08048621: mov      eax, dword ptr [0x804a060]
+0x08048626: mov      dword ptr [esp + 0xc], 0
+0x0804862e: mov      dword ptr [esp + 8], 2
+0x08048636: mov      dword ptr [esp + 4], 0
+0x0804863e: mov      dword ptr [esp], eax
+0x08048641: call     0x80484a0
+0x08048646: mov      eax, dword ptr [0x804a040]
+0x0804864b: mov      dword ptr [esp + 0xc], 0
+0x08048653: mov      dword ptr [esp + 8], 1
+0x0804865b: mov      dword ptr [esp + 4], 0
+0x08048663: mov      dword ptr [esp], eax
+0x08048666: call     0x80484a0
+0x0804866b: mov      dword ptr [esp], 0x8048733
+0x08048672: call     0x8048450
+0x08048677: lea      eax, [esp + 0x1c]
+0x0804867b: mov      dword ptr [esp], eax
+0x0804867e: call     0x8048430
+0x08048683: mov      eax, 0
+0x08048688: leave    
+0x08048689: ret      
+--- secure @ 0x80485cd ---
+0x080485cd: push     ebp
+0x080485ce: mov      ebp, esp
+0x080485d0: sub      esp, 0x28
+0x080485d3: mov      dword ptr [esp], 0
+0x080485da: call     0x8048440
+0x080485df: mov      dword ptr [esp], eax
+0x080485e2: call     0x8048480
+0x080485e7: call     0x80484b0
+0x080485ec: mov      dword ptr [ebp - 0xc], eax
+0x080485ef: lea      eax, [ebp - 0x10]
+0x080485f2: mov      dword ptr [esp + 4], eax
+0x080485f6: mov      dword ptr [esp], 0x8048728
+0x080485fd: call     0x80484c0
+0x08048602: mov      eax, dword ptr [ebp - 0x10]
+0x08048605: cmp      eax, dword ptr [ebp - 0xc]
+0x08048608: jne      0x8048616
+0x0804860a: mov      dword ptr [esp], 0x804872b
+0x08048611: call     0x8048460
+0x08048616: leave    
+0x08048617: ret      
+
+===== ret2libc2 @ D:\研究生\软件安全\lab2\bin\ret2libc2 =====
+i386 ET_EXEC | NX=True PIE=False RELRO=Partial Canary=False static=False
+--- main @ 0x8048648 ---
+0x08048648: push     ebp
+0x08048649: mov      ebp, esp
+0x0804864b: and      esp, 0xfffffff0
+0x0804864e: add      esp, -0x80
+0x08048651: mov      eax, dword ptr [0x804a060]
+0x08048656: mov      dword ptr [esp + 0xc], 0
+0x0804865e: mov      dword ptr [esp + 8], 2
+0x08048666: mov      dword ptr [esp + 4], 0
+0x0804866e: mov      dword ptr [esp], eax
+0x08048671: call     0x80484d0
+0x08048676: mov      eax, dword ptr [0x804a040]
+0x0804867b: mov      dword ptr [esp + 0xc], 0
+0x08048683: mov      dword ptr [esp + 8], 1
+0x0804868b: mov      dword ptr [esp + 4], 0
+0x08048693: mov      dword ptr [esp], eax
+0x08048696: call     0x80484d0
+0x0804869b: mov      dword ptr [esp], 0x8048770
+0x080486a2: call     0x8048480
+0x080486a7: mov      dword ptr [esp], 0x80487a9
+0x080486ae: call     0x8048450
+0x080486b3: lea      eax, [esp + 0x1c]
+0x080486b7: mov      dword ptr [esp], eax
+0x080486ba: call     0x8048460
+0x080486bf: mov      eax, 0
+0x080486c4: leave    
+0x080486c5: ret      
+--- secure @ 0x80485fd ---
+0x080485fd: push     ebp
+0x080485fe: mov      ebp, esp
+0x08048600: sub      esp, 0x28
+0x08048603: mov      dword ptr [esp], 0
+0x0804860a: call     0x8048470
+0x0804860f: mov      dword ptr [esp], eax
+0x08048612: call     0x80484b0
+0x08048617: call     0x80484e0
+0x0804861c: mov      dword ptr [ebp - 0xc], eax
+0x0804861f: lea      eax, [ebp - 0x10]
+0x08048622: mov      dword ptr [esp + 4], eax
+0x08048626: mov      dword ptr [esp], 0x8048760
+0x0804862d: call     0x80484f0
+0x08048632: mov      eax, dword ptr [ebp - 0x10]
+0x08048635: cmp      eax, dword ptr [ebp - 0xc]
+0x08048638: jne      0x8048646
+0x0804863a: mov      dword ptr [esp], 0x8048763
+0x08048641: call     0x8048490
+0x08048646: leave    
+0x08048647: ret      
+
+===== ret2libc3 @ D:\研究生\软件安全\lab2\bin\ret2libc3 =====
+i386 ET_EXEC | NX=True PIE=False RELRO=Partial Canary=False static=False
+--- main @ 0x8048618 ---
+0x08048618: push     ebp
+0x08048619: mov      ebp, esp
+0x0804861b: and      esp, 0xfffffff0
+0x0804861e: add      esp, -0x80
+0x08048621: mov      eax, dword ptr [0x804a060]
+0x08048626: mov      dword ptr [esp + 0xc], 0
+0x0804862e: mov      dword ptr [esp + 8], 2
+0x08048636: mov      dword ptr [esp + 4], 0
+0x0804863e: mov      dword ptr [esp], eax
+0x08048641: call     0x80484a0
+0x08048646: mov      eax, dword ptr [0x804a040]
+0x0804864b: mov      dword ptr [esp + 0xc], 0
+0x08048653: mov      dword ptr [esp + 8], 1
+0x0804865b: mov      dword ptr [esp + 4], 0
+0x08048663: mov      dword ptr [esp], eax
+0x08048666: call     0x80484a0
+0x0804866b: mov      dword ptr [esp], 0x8048740
+0x08048672: call     0x8048460
+0x08048677: mov      dword ptr [esp], 0x804876b
+0x0804867e: call     0x8048430
+0x08048683: lea      eax, [esp + 0x1c]
+0x08048687: mov      dword ptr [esp], eax
+0x0804868a: call     0x8048440
+0x0804868f: mov      eax, 0
+0x08048694: leave    
+0x08048695: ret      
+--- secure @ 0x80485cd ---
+0x080485cd: push     ebp
+0x080485ce: mov      ebp, esp
+0x080485d0: sub      esp, 0x28
+0x080485d3: mov      dword ptr [esp], 0
+0x080485da: call     0x8048450
+0x080485df: mov      dword ptr [esp], eax
+0x080485e2: call     0x8048480
+0x080485e7: call     0x80484b0
+0x080485ec: mov      dword ptr [ebp - 0xc], eax
+0x080485ef: lea      eax, [ebp - 0x10]
+0x080485f2: mov      dword ptr [esp + 4], eax
+0x080485f6: mov      dword ptr [esp], 0x8048730
+0x080485fd: call     0x80484c0
+0x08048602: mov      eax, dword ptr [ebp - 0x10]
+0x08048605: cmp      eax, dword ptr [ebp - 0xc]
+0x08048608: jne      0x8048616
+0x0804860a: mov      dword ptr [esp], 0x8048733
+0x08048611: call     0x8048460
+0x08048616: leave    
+0x08048617: ret      

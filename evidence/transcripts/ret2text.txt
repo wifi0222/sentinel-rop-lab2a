@@ -1,0 +1,17 @@
+
+==============================================================================
+== ret2text
+==============================================================================
+
+binary    : C:\lab2a\bin\ret2text
+rootfs    : C:\lab2a\env\rootfs1604
+events    : [('system', '/bin/sh', 2146684492, 134514531)]
+checks    :
+  system('/bin/sh') reached: True
+  marker PWNED_ret2text in output: True
+
+There is something amazing here, do you know anything?
+Maybe I will tell you next time !/bin/sh: 0: can't access tty; job control turned off
+$ PWNED_ret2text
+SHELL_/bin/sh
+

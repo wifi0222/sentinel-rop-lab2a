@@ -1,0 +1,17 @@
+
+==============================================================================
+== ret2shellcode
+==============================================================================
+
+binary    : C:\lab2a\bin\ret2shellcode
+rootfs    : C:\lab2a\env\rootfs1604
+events    : [('execve', '/bin//sh', 2146684468, 11)]
+checks    :
+  execve('/bin/sh') reached: True
+  shellcode bytes at buf2: 25B
+  marker in output: True
+
+No system for you this time !!!
+bye bye ~/bin//sh: 0: can't access tty; job control turned off
+$ PWNED_ret2shellcode
+

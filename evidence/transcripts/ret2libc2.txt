@@ -1,0 +1,17 @@
+
+==============================================================================
+== ret2libc2
+==============================================================================
+
+binary    : C:\lab2a\bin\ret2libc2
+rootfs    : C:\lab2a\env\rootfs1604
+events    : [('system', '/bin/sh', 2146684500, 134520960)]
+checks    :
+  gets() wrote '/bin/sh' into buf2: True
+  system('/bin/sh') reached: True
+  marker in output: True
+
+Something surprise here, but I don't think it will work.
+What do you think ?/bin/sh: 0: can't access tty; job control turned off
+$ PWNED_ret2libc2
+
