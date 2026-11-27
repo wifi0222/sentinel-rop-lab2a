@@ -170,6 +170,7 @@ def term_png(lines: list[str], out: Path, width_chars: int = 96,
     wrapped: list[str] = []
     for ln in lines:
         ln = ln.replace("\t", "    ")
+        ln = "".join(ch if 32 <= ord(ch) < 127 else "·" for ch in ln)
         while len(ln) > width_chars:
             wrapped.append(ln[:width_chars])
             ln = ln[width_chars:]
@@ -201,7 +202,7 @@ def term_png(lines: list[str], out: Path, width_chars: int = 96,
 
 def screenshots() -> None:
     order = ["ret2text", "ret2shellcode", "ret2syscall", "ret2libc1",
-             "ret2libc2", "ret2libc3", "ret2dlresolve", "ret2dlresolve_manual", "libc_matching"]
+             "ret2libc2", "ret2libc3", "ret2dlresolve", "ret2dlresolve_manual", "libc_matching", "ret2csu"]
     for name in order:
         path = TRANS / f"{name}.txt"
         if not path.is_file():
@@ -218,8 +219,11 @@ def screenshots() -> None:
             started = True
             if len(body) > 22:
                 break
-        cmd = ("python3 src/verify/verify_libc.py" if name == "libc_matching"
-               else f"python3 src/verify/verify_all.py {name}")
+        special = {
+            "libc_matching": "python3 src/verify/verify_libc.py",
+            "ret2csu": "python3 src/verify/verify_ret2csu.py",
+        }
+        cmd = special.get(name, f"python3 src/verify/verify_all.py {name}")
         head = [f"$ {cmd}"]
         term_png(head + body, SCREENS / f"{name}.png", title=f"lab2a - {name}")
 

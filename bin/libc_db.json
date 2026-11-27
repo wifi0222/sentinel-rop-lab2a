@@ -2,19 +2,34 @@
   "2.23": {
     "file": "libc.so.6",
     "system": 241056,
+    "puts": 392352,
+    "read": 875264,
     "__libc_start_main": 99648,
     "bin_sh": 1423883
   },
   "2.27": {
     "file": "bin/libc_candidates/libc-2.27.so",
     "system": 250368,
+    "puts": 424768,
+    "read": 945328,
     "__libc_start_main": 101776,
     "bin_sh": 1564879
   },
   "2.31": {
     "file": "bin/libc_candidates/libc-2.31.so",
     "system": 284720,
+    "puts": 466128,
+    "read": 1006144,
     "__libc_start_main": 126448,
     "bin_sh": 1647442
+  },
+  "2.23-amd64": {
+    "file": "env/rootfs1604_amd64/lib/x86_64-linux-gnu/libc-2.23.so",
+    "pop_rdi": 135426,
+    "system": 283536,
+    "puts": 456336,
+    "read": 1012304,
+    "__libc_start_main": 132928,
+    "bin_sh": 1625431
   }
 }

@@ -28,7 +28,9 @@ sys.path.insert(0, str(LAB_ROOT / "src" / "basic"))
 from common import targets  # noqa: E402
 from verify.emu import Emu  # noqa: E402
 
-DB = json.loads((LAB_ROOT / "bin" / "libc_db.json").read_text(encoding="utf-8"))
+DB_ALL = json.loads((LAB_ROOT / "bin" / "libc_db.json").read_text(encoding="utf-8"))
+# the ret2libc3 experiment is 32-bit only; ignore the amd64 entry
+DB = {k: v for k, v in DB_ALL.items() if "amd64" not in k}
 OUT = LAB_ROOT / "evidence" / "transcripts" / "libc_matching.txt"
 T = targets.CHALLENGES["ret2libc3"]
 

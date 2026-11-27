@@ -25,7 +25,7 @@ from pathlib import Path
 LAB_ROOT = Path(__file__).absolute().parents[1]
 SUB = LAB_ROOT / "submission"
 
-SKIP_DIRS = {"__pycache__", "rootfs1604", ".git", "frames", "submission", ".idea", ".vscode"}
+SKIP_DIRS = {"__pycache__", "rootfs1604", "rootfs1604_amd64", ".git", "frames", "submission", ".idea", ".vscode"}
 SKIP_SUFFIX = {".pyc", ".tar.gz"}
 
 

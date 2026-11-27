@@ -153,7 +153,7 @@ def build() -> Presentation:
     text(s, 0.9, 1.9, 11.5, 0.5, "《软件与系统安全》实验 2A", size=20, color=MUTED)
     text(s, 0.9, 2.4, 11.5, 1.2, "栈溢出与 ROP 利用", size=52, bold=True)
     text(s, 0.9, 3.6, 11.5, 0.6,
-         "六个基础目标 + ret2dlresolve（自动 / 手工）· 8/8 验证通过",
+         "六个基础目标 + ret2dlresolve（自动 / 手工）+ 64 位 ret2csu · 9/9 验证通过",
          size=20, color=ACCENT)
     text(s, 0.9, 5.9, 5, 0.4, "王斐", size=20)
     text(s, 0.9, 6.35, 8, 0.4, "2026-12 · 课程实验答辩", size=13, color=MUTED)
@@ -306,7 +306,7 @@ def build() -> Presentation:
         "i386 推字节偏移，不是下标",
         "_dl_fixup 会查 DT_VERSYM → 选 sym_index 使版本槽为 0",
         "## 两种实现",
-        "pwntools / 纯手工，均 8/8 通过",
+        "pwntools / 纯手工，均通过",
     ], size=13)
     notes(s, "50 秒：这是本次的加分点；突出两个坑，说明不是“调库了事”。")
 
@@ -325,7 +325,7 @@ def build() -> Presentation:
     ], size=14)
     picture(s, SCREENS / "ret2text.png", 7.3, 1.55, 5.4, 4.2)
     text(s, 0.6, 6.35, 12, 0.5,
-         "CI：GitHub Actions 在 push 时跑 compileall + run_all.py(8 项) + libc 实验",
+         "CI：GitHub Actions 在 push 时跑 compileall + run_all.py(8 项) + 64 位 ret2csu + libc 实验",
          size=12, color=MUTED)
     notes(s, "30 秒：工程化不是花架子——它保证报告里的每个数字都能复现。")
 
@@ -356,7 +356,7 @@ def build() -> Presentation:
     s = blank(prs)
     text(s, 0.9, 2.0, 11.5, 1.0, "结论与收获", size=40, bold=True)
     bullets(s, 0.9, 3.2, 11.5, 3.0, [
-        "完成 6 + 1（两种实现），8/8 自动化验证通过",
+        "完成 6 + 1（两种实现）+ 64 位 ret2csu，9/9 自动化验证通过",
         "从“会调 pwntools”走到“读得懂 ld.so 的 _dl_fixup”",
         "把踩坑、排错、libc 匹配做成可复用的方法论",
         "双环境 + CI + 校验和，保证结果可复现",

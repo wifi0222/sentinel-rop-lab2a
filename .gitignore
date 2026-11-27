@@ -25,3 +25,6 @@ student.json
 # downloaded .deb caches (libc_candidates/*.so are kept)
 bin/libc_candidates/*.deb
 
+env/rootfs1604_amd64/
+env/ubuntu-base-16.04.6-base-amd64.tar.gz
+

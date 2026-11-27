@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""Download and prepare an Ubuntu 16.04 i386 root filesystem for Qiling.
+"""Download and prepare an Ubuntu 16.04 root filesystem for Qiling.
 
-The verification harness (``src/verify/``) needs the exact glibc the targets
-were built against (Ubuntu 16.04, glibc 2.23).  This script
+Two architectures are supported because the bonus material uses both:
 
-1. downloads ``ubuntu-base-16.04.6-base-i386.tar.gz`` from cdimage.ubuntu.com,
-2. extracts it into ``env/rootfs1604/``,
-3. recreates every symlink as a real file (Windows cannot create symlinks
-   without SeCreateSymbolicLinkPrivilege; Linux keeps them as copies too, which
-   is harmless for Qiling),
-4. checks that ``/bin/sh`` and ``/lib/i386-linux-gnu/libc.so.6`` exist.
+* ``i386``  -- the six basic ROP targets and ret2dlresolve (glibc 2.23, 32-bit)
+* ``amd64`` -- the 64-bit ret2cwu / ret2__libc_csu_init exercise (glibc 2.23)
 
-Usage: python env/make_rootfs.py [--force]
+The script downloads the matching ``ubuntu-base`` tarball, extracts it, recreates
+every symlink as a real file (Windows cannot create symlinks without
+SeCreateSymbolicLinkPrivilege; harmless on Linux) and verifies that the loader,
+libc and /bin/sh are present.
+
+Usage: python env/make_rootfs.py [--arch i386|amd64] [--force]
 """
 from __future__ import annotations
 
 import argparse
 import os
+import stat
 import shutil
 import sys
 import tarfile
@@ -24,19 +25,33 @@ import urllib.request
 from pathlib import Path
 
 ENV_DIR = Path(__file__).absolute().parent
-ROOTFS = ENV_DIR / "rootfs1604"
-TARBALL = ENV_DIR / "ubuntu-base-16.04.6-base-i386.tar.gz"
-URL = ("https://cdimage.ubuntu.com/ubuntu-base/releases/16.04/release/"
-       "ubuntu-base-16.04.6-base-i386.tar.gz")
+
+DISTS = {
+    "i386": {
+        "url": ("https://cdimage.ubuntu.com/ubuntu-base/releases/16.04/release/"
+                "ubuntu-base-16.04.6-base-i386.tar.gz"),
+        "dir": "rootfs1604",
+        "libs": ["lib/ld-linux.so.2", "lib/i386-linux-gnu/libc.so.6",
+                 "lib/i386-linux-gnu/ld-linux.so.2"],
+        "size": 40_000_000,
+    },
+    "amd64": {
+        "url": ("https://cdimage.ubuntu.com/ubuntu-base/releases/16.04/release/"
+                "ubuntu-base-16.04.6-base-amd64.tar.gz"),
+        "dir": "rootfs1604_amd64",
+        "libs": ["lib64/ld-linux-x86-64.so.2", "lib/x86_64-linux-gnu/libc.so.6"],
+        "size": 40_000_000,
+    },
+}
 
 
-def download(force: bool = False) -> None:
-    if TARBALL.is_file() and TARBALL.stat().st_size > 40_000_000 and not force:
-        print(f"[=] using cached {TARBALL} ({TARBALL.stat().st_size} bytes)")
+def download(url: str, dest: Path, min_size: int, force: bool) -> None:
+    if dest.is_file() and dest.stat().st_size > min_size and not force:
+        print(f"[=] using cached {dest} ({dest.stat().st_size} bytes)")
         return
-    print(f"[*] downloading {URL}")
-    req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=120) as r, open(TARBALL, "wb") as f:
+    print(f"[*] downloading {url}")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=180) as r, open(dest, "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
         done = 0
         while True:
@@ -50,31 +65,44 @@ def download(force: bool = False) -> None:
     print()
 
 
-def extract(force: bool = False) -> None:
-    if ROOTFS.is_dir() and (ROOTFS / "bin" / "sh").exists() and not force:
-        print(f"[=] rootfs already extracted at {ROOTFS}")
+def extract(tarball: Path, rootfs: Path, force: bool) -> None:
+    if rootfs.is_dir() and (rootfs / "bin" / "sh").exists() and not force:
+        print(f"[=] rootfs already extracted at {rootfs}")
         return
-    if ROOTFS.is_dir():
-        shutil.rmtree(ROOTFS)
-    ROOTFS.mkdir(parents=True)
-    print(f"[*] extracting to {ROOTFS}")
-    with tarfile.open(TARBALL) as tf:
-        try:
-            tf.extractall(ROOTFS)
-        except (PermissionError, OSError, tarfile.TarError) as exc:
-            # Windows cannot create the symlinks; the fix-up pass below handles them.
-            print(f"[!] tar reported: {exc} (continuing)")
+    if rootfs.is_dir():
+        def _onerror(func, path, _exc):
+            os.chmod(path, stat.S_IWRITE)
+            func(path)
+        shutil.rmtree(rootfs, onerror=_onerror)
+    rootfs.mkdir(parents=True)
+    print(f"[*] extracting to {rootfs}")
+    # Extract regular files ourselves and let fix_symlinks() recreate links:
+    # tarfile's own link handling recurses forever on cyclic symlinks (seen in
+    # the Ubuntu base images) and needs symlink privileges on Windows.
+    with tarfile.open(tarball) as tf:
+        for m in tf:
+            if m.issym() or m.islnk():
+                continue
+            dst = rootfs / m.name
+            if m.isdir():
+                dst.mkdir(parents=True, exist_ok=True)
+                continue
+            if not m.isfile():
+                continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            src = tf.extractfile(m)
+            if src is not None:
+                dst.write_bytes(src.read())
+                os.chmod(dst, stat.S_IWRITE | stat.S_IREAD)
 
 
-def fix_symlinks() -> None:
-    """Recreate symlinks/hardlinks as real files so the rootfs is usable."""
+def fix_symlinks(tarball: Path, rootfs: Path) -> None:
     fixed = failed = 0
-    with tarfile.open(TARBALL) as tf:
-        members = tf.getmembers()
-        for m in members:
+    with tarfile.open(tarball) as tf:
+        for m in tf.getmembers():
             if not (m.issym() or m.islnk()):
                 continue
-            dst = ROOTFS / m.name
+            dst = rootfs / m.name
             if os.path.lexists(dst):
                 continue
             if m.islnk():
@@ -83,7 +111,7 @@ def fix_symlinks() -> None:
                 target_rel = m.linkname.lstrip("/")
             else:
                 target_rel = os.path.normpath(os.path.join(os.path.dirname(m.name), m.linkname))
-            src = ROOTFS / target_rel
+            src = rootfs / target_rel
             try:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 if src.is_file():
@@ -96,34 +124,29 @@ def fix_symlinks() -> None:
     print(f"[=] materialised {fixed} links ({failed} targets missing)")
 
 
-def verify() -> int:
-    required = [
-        ROOTFS / "bin" / "sh",
-        ROOTFS / "bin" / "dash",
-        ROOTFS / "lib" / "ld-linux.so.2",
-        ROOTFS / "lib" / "i386-linux-gnu" / "libc.so.6",
-        ROOTFS / "lib" / "i386-linux-gnu" / "ld-linux.so.2",
-    ]
+def verify(rootfs: Path, libs: list[str]) -> int:
+    required = [rootfs / "bin" / "sh", rootfs / "bin" / "dash"] + [rootfs / p for p in libs]
     ok = True
     for p in required:
         exists = p.is_file()
-        print(f"    {'OK ' if exists else 'MISS'} {p.relative_to(ENV_DIR)}")
+        print(f"    {'OK ' if exists else 'MISS'} {p.relative_to(rootfs.parent)}")
         ok &= exists
-    if ok:
-        libc = (ROOTFS / "lib" / "i386-linux-gnu" / "libc.so.6").read_bytes()
-        # glibc 2.23 banner lives in .rodata; a cheap sanity check
-        print(f"[=] libc size {len(libc)} bytes")
     return 0 if ok else 1
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--arch", choices=sorted(DISTS), default="i386")
     ap.add_argument("--force", action="store_true", help="re-download / re-extract")
     args = ap.parse_args()
-    download(args.force)
-    extract(args.force)
-    fix_symlinks()
-    return verify()
+    cfg = DISTS[args.arch]
+    tarball = ENV_DIR / Path(cfg["url"]).name
+    rootfs = ENV_DIR / cfg["dir"]
+
+    download(cfg["url"], tarball, cfg["size"], args.force)
+    extract(tarball, rootfs, args.force)
+    fix_symlinks(tarball, rootfs)
+    return verify(rootfs, cfg["libs"])
 
 
 if __name__ == "__main__":

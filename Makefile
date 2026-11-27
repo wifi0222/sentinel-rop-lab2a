@@ -14,15 +14,21 @@ PY ?= python
 STUDENT ?= 王斐
 STUDENT_ID ?= 2025XXXXXX
 
-.PHONY: all rootfs verify analysis run-all report slides video package clean
+.PHONY: all rootfs rootfs64 verify verify64 analysis run-all report slides video package clean
 
 all: verify report video package
 
 rootfs:
 	$(PY) env/make_rootfs.py
 
+rootfs64:
+	$(PY) env/make_rootfs.py --arch amd64
+
 verify:
 	$(PY) src/verify/verify_all.py
+
+verify64:
+	$(PY) src/verify/verify_ret2csu.py
 
 analysis:
 	$(PY) tools/dump_disasm.py > /dev/null

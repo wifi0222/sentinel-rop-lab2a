@@ -48,7 +48,7 @@ def _ascii_path(path: Path) -> Path:
     text = str(path)
     if all(ord(ch) < 128 for ch in text):
         return path
-    base = Path(os.environ.get("PUBLIC", "/tmp")) / "lab2a_ascii" / "rootfs"
+    base = Path(os.environ.get("PUBLIC", "/tmp")) / "lab2a_ascii" / path.name
     if (base / "bin" / "sh").is_file():
         return base
     base.parent.mkdir(parents=True, exist_ok=True)

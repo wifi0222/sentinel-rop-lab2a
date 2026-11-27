@@ -84,9 +84,23 @@ def offsets(blob: bytes) -> dict:
     idx = blob.find(b"/bin/sh\x00")
     return {
         "system": syms["system"],
+        "puts": syms["puts"],
+        "read": syms.get("read", 0),
         "__libc_start_main": syms["__libc_start_main"],
         "bin_sh": idx,
     }
+
+
+def find_pop_rdi(blob: bytes) -> int:
+    """Offset of the first pop rdi; ret in .text (used by ret2csu)."""
+    with io.BytesIO(blob) as fh:
+        elf = ELFFile(fh)
+        text = elf.get_section_by_name(".text")
+        data, base = text.data(), text["sh_addr"]
+        for i in range(len(data) - 2):
+            if data[i] == 0x5F and data[i + 1] == 0xC3:
+                return base + i
+    raise RuntimeError("pop rdi; ret not found")
 
 
 def main() -> int:
@@ -103,6 +117,14 @@ def main() -> int:
         print(f"[=] {version}: system={db[version]['system']:#x} "
               f"__libc_start_main={db[version]['__libc_start_main']:#x} "
               f"binsh={db[version]['bin_sh']:#x}")
+    amd = LAB_ROOT / "env" / "rootfs1604_amd64" / "lib" / "x86_64-linux-gnu" / "libc-2.23.so"
+    if amd.is_file():
+        blob = amd.read_bytes()
+        db["2.23-amd64"] = {"file": amd.relative_to(LAB_ROOT).as_posix(),
+                            "pop_rdi": find_pop_rdi(blob), **offsets(blob)}
+        print(f"[=] 2.23-amd64: system={db['2.23-amd64']['system']:#x} "
+              f"puts={db['2.23-amd64']['puts']:#x} pop_rdi={db['2.23-amd64']['pop_rdi']:#x}")
+
     dest = BIN / "libc_db.json"
     dest.write_text(json.dumps(db, indent=2), encoding="utf-8")
     print(f"[=] wrote {dest}")

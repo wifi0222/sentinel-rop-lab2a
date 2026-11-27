@@ -49,9 +49,17 @@ jobs:
       - name: Cache rootfs
         uses: actions/cache@v4
         with:
-          path: env/rootfs1604
-          key: ubuntu1604-i386-${{ hashFiles('env/make_rootfs.py') }}
-      - name: Prepare rootfs
+          path: |
+            env/rootfs1604
+            env/rootfs1604_amd64
+          key: ubuntu1604-rootfs-${{ hashFiles('env/make_rootfs.py') }}
+      - name: Prepare rootfs (i386)
         run: python env/make_rootfs.py
+      - name: Prepare rootfs (amd64)
+        run: python env/make_rootfs.py --arch amd64
       - name: Run the emulated verification (8/8)
         run: python src/verify/verify_all.py
+      - name: 64-bit ret2csu
+        run: python src/verify/verify_ret2csu.py
+      - name: libc matching experiment
+        run: python src/verify/verify_libc.py
