@@ -37,6 +37,41 @@ from common import targets  # noqa: E402
 ROOTFS = Path(os.environ.get("LAB2_ROOTFS", str(LAB_ROOT / "env" / "rootfs1604")))
 
 
+def _ascii_path(path: Path) -> Path:
+    """Return an ASCII-only alias of ``path``.
+
+    Qiling encodes argv with latin-1, so a project living under a non-ASCII
+    directory (e.g. ``D:\\研究生\\...``) would crash before the first
+    instruction.  We create a junction (Windows, no admin needed) or a symlink
+    (POSIX) and hand Qiling the ASCII alias instead.
+    """
+    text = str(path)
+    if all(ord(ch) < 128 for ch in text):
+        return path
+    base = Path(os.environ.get("PUBLIC", "/tmp")) / "lab2a_ascii" / "rootfs"
+    if (base / "bin" / "sh").is_file():
+        return base
+    base.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.symlink(path, base, target_is_directory=True)
+        return base
+    except OSError:
+        pass
+    try:
+        import subprocess
+
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(base), str(path)],
+                       check=True, capture_output=True)
+        return base
+    except Exception:
+        # last resort: copy is too expensive; fail with a clear hint
+        raise SystemExit(
+            "[!] cannot create an ASCII alias for the rootfs.\n"
+            f"    move the project to an ASCII-only path, or set LAB2_ROOTFS to one.\n"
+            f"    current rootfs: {path}"
+        )
+
+
 class ChunkedStdin:
     """A stdin whose ``read()`` never returns bytes from a later chunk.
 
@@ -108,7 +143,7 @@ class Emu:
 
         self.name = name
         self.path = Path(targets.binary(name))
-        self.rootfs = Path(rootfs or ROOTFS)
+        self.rootfs = _ascii_path(Path(rootfs or ROOTFS))
         if not self.path.is_file():
             raise SystemExit(f"[!] binary not found: {self.path}")
         if not (self.rootfs / "bin" / "sh").is_file():
