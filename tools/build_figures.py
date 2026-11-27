@@ -201,7 +201,7 @@ def term_png(lines: list[str], out: Path, width_chars: int = 96,
 
 def screenshots() -> None:
     order = ["ret2text", "ret2shellcode", "ret2syscall", "ret2libc1",
-             "ret2libc2", "ret2libc3", "ret2dlresolve", "ret2dlresolve_manual"]
+             "ret2libc2", "ret2libc3", "ret2dlresolve", "ret2dlresolve_manual", "libc_matching"]
     for name in order:
         path = TRANS / f"{name}.txt"
         if not path.is_file():
@@ -218,7 +218,9 @@ def screenshots() -> None:
             started = True
             if len(body) > 22:
                 break
-        head = [f"$ python3 src/verify/verify_all.py {name}"]
+        cmd = ("python3 src/verify/verify_libc.py" if name == "libc_matching"
+               else f"python3 src/verify/verify_all.py {name}")
+        head = [f"$ {cmd}"]
         term_png(head + body, SCREENS / f"{name}.png", title=f"lab2a - {name}")
 
 

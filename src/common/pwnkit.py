@@ -8,6 +8,7 @@ verifier and by the demo recording).
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 from typing import Optional
@@ -39,9 +40,24 @@ def start(binary: Path, args: argparse.Namespace):
         log.info(f"connecting to {host}:{port}")
         return remote(host, int(port))
     log.info(f"spawning {binary}")
+    argv = _argv(binary)
     if args.gdb:
-        return process([str(binary)], gdb=[])
-    return process([str(binary)])
+        return process(argv, gdb=[])
+    return process(argv)
+
+
+def _argv(binary: Path) -> list[str]:
+    """Command line for the target.
+
+    On hosts whose glibc is not 2.23 (e.g. Ubuntu 22.04) set
+    `LAB2_LOADER=bin/ld-linux.so.2` so the binaries run against the bundled
+    loader+libc, exactly like the analysis environment.
+    """
+    loader = os.environ.get("LAB2_LOADER")
+    if loader:
+        libdir = os.environ.get("LAB2_LIBDIR", str(binary.parent))
+        return [loader, "--library-path", libdir, str(binary)]
+    return [str(binary)]
 
 
 def sendline(io, data: bytes) -> None:

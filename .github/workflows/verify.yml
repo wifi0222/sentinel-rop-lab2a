@@ -1,0 +1,57 @@
+name: verify-lab2a
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  native-32bit:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable i386 and install runtime
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libc6:i386 python3-pip
+
+      - name: Python dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install pwntools pyelftools capstone
+
+      - name: Static checks
+        run: python3 -m compileall -q src tools
+
+      - name: Run all 8 exploits against the real binaries
+        env:
+          # the runner's glibc is 2.35; run the targets with the bundled 2.23 loader
+          LAB2_LOADER: bin/ld-linux.so.2
+          LAB2_LIBDIR: bin
+        run: python3 src/run_all.py
+
+      - name: libc version matching experiment
+        run: python3 src/verify/verify_libc.py
+
+  emulated:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Qiling
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install qiling pwntools pyelftools capstone
+      - name: Cache rootfs
+        uses: actions/cache@v4
+        with:
+          path: env/rootfs1604
+          key: ubuntu1604-i386-${{ hashFiles('env/make_rootfs.py') }}
+      - name: Prepare rootfs
+        run: python env/make_rootfs.py
+      - name: Run the emulated verification (8/8)
+        run: python src/verify/verify_all.py

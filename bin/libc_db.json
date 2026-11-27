@@ -1,0 +1,20 @@
+{
+  "2.23": {
+    "file": "libc.so.6",
+    "system": 241056,
+    "__libc_start_main": 99648,
+    "bin_sh": 1423883
+  },
+  "2.27": {
+    "file": "bin/libc_candidates/libc-2.27.so",
+    "system": 250368,
+    "__libc_start_main": 101776,
+    "bin_sh": 1564879
+  },
+  "2.31": {
+    "file": "bin/libc_candidates/libc-2.31.so",
+    "system": 284720,
+    "__libc_start_main": 126448,
+    "bin_sh": 1647442
+  }
+}

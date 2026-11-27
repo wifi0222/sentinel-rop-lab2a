@@ -15,7 +15,7 @@
 | `src/run_all.py` | 原生 Linux 一键验证 |
 | `tools/` | ELF 分析、图表/报告/视频/打包脚本 |
 | `env/` | Dockerfile、rootfs 构建、原生环境安装 |
-| `docs/` | `report.docx` / `report.pdf` / `play.mp4` |
+| `docs/` | `report.docx` / `report.pdf` / `play.mp4` / `slides.pptx` |
 | `evidence/` | checksec 分析、反汇编、运行记录、截图 |
 
 ## 快速开始
@@ -39,9 +39,17 @@ python3 src/basic/ret2text.py --remote 127.0.0.1:9999
 ## 文档与提交
 
 - 报告：`docs/report.pdf`（源文件 `docs/report.docx`，生成脚本 `tools/build_report.py`）
+- 答辩 slides：`docs/slides.pptx`（12 页，`python tools/build_slides.py`）
+- libc 版本实验：`python src/verify/verify_libc.py`（输出 `evidence/transcripts/libc_matching.txt`）
 - 视频：`docs/play.mp4`（由真实运行记录生成；有 Linux 主机时可用
   `tools/record_demo.sh` + asciinema 重新录制）
 - 打包：编辑 `student.json` 后执行 `python tools/pack.py`，产物在 `submission/`
+
+## 持续集成
+
+`.github/workflows/verify.yml` 会在 push 时跑两组任务：原生 32 位环境
+（`src/run_all.py`，用仓库自带的 `ld-2.23` 适配 runner 的新 glibc）和 Qiling 仿真
+（`src/verify/verify_all.py`）。
 
 ## 说明
 

@@ -70,10 +70,12 @@ def build(st: dict) -> Path:
         p = LAB_ROOT / item
         if p.is_file():
             shutil.copy2(p, src_dir / item)
-    # the report source belongs with the code as well
+    # supporting material belongs with the code as well
     (src_dir / "docs").mkdir(exist_ok=True)
-    if (LAB_ROOT / "docs" / "report.docx").is_file():
-        shutil.copy2(LAB_ROOT / "docs" / "report.docx", src_dir / "docs" / "report.docx")
+    for extra in ("report.docx", "slides.pptx"):
+        src = LAB_ROOT / "docs" / extra
+        if src.is_file():
+            shutil.copy2(src, src_dir / "docs" / extra)
 
     for suffix in ("pdf", "docx"):
         p = LAB_ROOT / "docs" / f"report.{suffix}"

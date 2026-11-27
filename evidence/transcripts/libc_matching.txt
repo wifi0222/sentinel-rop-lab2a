@@ -1,0 +1,20 @@
+== libc version matching experiment ==
+
+leaked __libc_start_main = 0x9001b540
+
+libc       offset   derived base  page-aligned  would-call
+2.23      0x18540     0x90003000          True  0x9003dda0
+2.27      0x18d90     0x900027b0         False  0x9003f9b0
+2.31      0x1edf0     0x8fffc750         False  0x90041f80
+
+page-aligned candidates: ['2.23']
+
+[2.23] intended system('/bin/sh') reached = True; shell-output-seen = True; errors = []
+        tail: No surprise anymore, system disappeard QQ. | Can you find it !?/bin/sh: 0: can't access tty; job control turned off | $ PWNED_libc_2.23
+[2.27] intended system('/bin/sh') reached = False; shell-output-seen = False; errors = ['UcError: Invalid instruction (UC_ERR_INSN_INVALID)']
+        tail: Can you find it !?@??`3???? | No surprise anymore, system disappeard QQ. | Can you find it !?
+[2.31] intended system('/bin/sh') reached = False; shell-output-seen = False; errors = ['UcError: Invalid memory read (UC_ERR_READ_UNMAPPED)']
+        tail: Can you find it !?@??`3???? | No surprise anymore, system disappeard QQ. | Can you find it !?
+
+conclusion: only 2.23 derives a page-aligned base and reaches the intended system(); wrong candidates land on unrelated code (any shell seen there is an unreliable accident).
+EXPERIMENT PASS

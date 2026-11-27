@@ -109,7 +109,8 @@ def abstract(doc) -> None:
                 "Docker 镜像与基于 Qiling 的用户态仿真验证框架。全部利用（六个基础目标 + ret2dlresolve "
                 "的自动与手工两种实现，共 8 次验证）均通过自动化验证并留存运行记录，"
                 "验证脚本对“控制流是否到达 system/execve、参数是否为 /bin/sh、shell 是否执行成功”逐项断言，"
-                "避免仅凭截图判断成功。")
+                "避免仅凭截图判断成功。报告另设“失败案例与排错方法论”一章：复盘三个真实踩坑，"
+                "并用 2.23/2.27/2.31 三个 i386 libc 做了版本匹配实验，说明错误 libc 为何必然失败。")
     p = doc.add_paragraph()
     r = p.add_run("关键词：")
     H._set_run_font(r, H.HEAD_FONT, 10.5, bold=True)
@@ -128,8 +129,10 @@ TOC_ITEMS = [
     ("5.1 赛题条件与难点", 2), ("5.2 动态链接的关键数据结构", 2),
     ("5.3 伪造布局与地址选择", 2), ("5.4 利用链实现", 2), ("5.5 验证结果", 2),
     ("5.6 讨论：RELRO、检测与防御", 2),
-    ("六、自动化验证与工程实现", 1), ("七、结果汇总与自评", 1),
-    ("八、方法论总结（Best Practice）", 1), ("九、参考资料", 1),
+    ("六、失败案例与排错方法论", 1),
+    ("6.1 三个真实失败案例", 2), ("6.2 libc 版本匹配实验", 2), ("6.3 排错清单", 2),
+    ("七、自动化验证与工程实现", 1), ("八、结果汇总与自评", 1),
+    ("九、方法论总结（Best Practice）", 1), ("十、参考资料", 1),
     ("附录 A 复现命令", 1), ("附录 B Git 提交记录", 1), ("附录 C 二进制校验和", 1),
 ]
 
@@ -495,9 +498,123 @@ def ch5(doc) -> None:
                 "选择哪一种取决于目标的保护组合与可用原语。")
 
 
+def ch_troubleshoot(doc) -> None:
+    import re
+
+    H.h1(doc, "六、失败案例与排错方法论")
+    H.para(doc, "这一章记录实验过程中真正卡住过的三个问题，以及一个额外的 libc 版本匹配实验。"
+                "把失败写清楚比只展示成功更有价值：它说明每个数字是怎么被验证出来的，也给出了一套可复用的排错顺序。")
+
+    H.h2(doc, "6.1 三个真实失败案例")
+    H.para(doc, "三个案例都不是“编译错误”层面的问题，而是栈/链接器语义理解偏差导致的静默失败。"
+                "下表先给结论，随后逐个复盘。")
+    H.table(doc, ["案例", "现象", "根因", "修复"], [
+        ["ret2libc2 首版链",
+         "运行时报 “write to write-protected memory”，写地址 0x08048490（代码页）",
+         "经 ret 进入的函数，[esp] 是它的返回地址、[esp+4] 才是参数；首版把参数放在了 [esp]",
+         "链改为 [gets][system][buf2][buf2]，gets 返回时弹出 system，system 看到 [esp+4]=buf2"],
+        ["ret2libc3 第二轮",
+         "第二轮 payload 触发 UC_ERR_FETCH_UNMAPPED，eip=0x41414141",
+         "main 被 ROP 二次进入时栈对齐改变，缓冲区到返回地址由 0x70 变为 0x68",
+         "stage2 使用独立偏移 0x68（运行时打印 ebp 与 [esp] 确认）"],
+        ["ret2dlresolve 手工版",
+         "ld.so 断言 r_info 类型不对；修复后又在其 strcmp 中读未映射内存",
+         "i386 的 PLT0 推入的是字节偏移而非表项下标；_dl_fixup 还会用 sym_index 查 DT_VERSYM",
+         "reloc_offset = rel_addr - DT_JMPREL；选取 sym_index=0x227 使 versym 项为 0"],
+    ], widths=[3.2, 4.4, 4.8, 4.0], font_size=8)
+
+    H.para(doc, "**案例一：ret2libc2 —— 参数到底在哪一格。** 首版写成了 "
+                "``[gets@plt][buf2][system@plt][0][buf2]``，直觉上“gets 的参数是 buf2”。"
+                "但 gets 是经 ret 进入的，它看到的 [esp] 是“返回地址”，[esp+4] 才是参数。"
+                "运行时 hook 打印出的 edx 正是 0x08048490（system@plt 所在代码页），"
+                "证明 gets 把代码页当成了写入目标。把链改为 ``[gets][system][buf2][buf2]`` 后，"
+                "gets 弹出 system 作为返回地址、esp 前进一格，system 恰好看到 [esp+4]=buf2。"
+                "这个坑的教训是：**写链时要按“被调用者视角”排布，而不是按“我想传什么”排布**。")
+    H.para(doc, "**案例二：ret2libc3 —— 偏移不是常量。** 第一轮按 0x70 覆盖返回地址成功泄露，"
+                "第二轮沿用 0x70 却直接跳到 0x41414141。在 main 入口下断点观察第二次进入时的 "
+                "``lea eax,[esp+0x1c]``：ebp-buf 变成 0x64，返回地址在 0x68。原因是 main 这次是被 "
+                "puts 的 ret 送进来的，栈对齐与 __libc_start_main 调用时相差 8 字节，而 main 又用 "
+                "``and esp,0xfffffff0`` 放大了这个差异。修复方式不是“试几个偏移”，而是把两次 "
+                "gets 的 ebp/buf 都打印出来，用实测值写死 stage2 的偏移。")
+    H.para(doc, "**案例三：ret2dlresolve 手工版 —— 两个只有读 ld.so 才知道的细节。** 第一个是 "
+                "PLT0 压栈值的语义：x86-64 推的是重定位下标，i386 推的是相对 DT_JMPREL 的字节偏移，"
+                "写成 (rel_addr-jmprel)/8 会让 ld.so 读到别的表项并触发 "
+                "``_dl_fixup: Assertion r_info == JMP_SLOT failed``。第二个是 _dl_fixup 的版本检查："
+                "它用 sym_index 去查 DT_VERSYM，再访问 l_versions[]；如果伪造符号落在随机表项上，"
+                "这个下标可能越界，表现为 ld.so 在 strcmp 里读未映射内存。解法是选一个 sym_index，"
+                "让 DT_VERSYM+2*index 指向 .text 中的 0x0000（版本号 0 = 无版本要求）。"
+                "这两个细节在报告 5.4.2 节有完整字段表。")
+
+    H.h2(doc, "6.2 libc 版本匹配实验")
+    H.para(doc, "ret2libc3 的第二轮依赖 libc 内 system 与 \"/bin/sh\" 的偏移。一旦用错 libc，"
+                "地址就会整体偏移，轻则崩溃、重则“看似成功实则落到别的函数”。"
+                "本实验用 bin/libc_db.json 中的三个 i386 libc（2.23 / 2.27 / 2.31）做对照：先泄露 "
+                "__libc_start_main，再检查每个候选 libc 推出的基址是否页对齐。")
+    try:
+        db = json.loads((LAB_ROOT / "bin" / "libc_db.json").read_text(encoding="utf-8"))
+        trans = LAB_ROOT / "evidence" / "transcripts" / "libc_matching.txt"
+        leak = 0x9001B540
+        if trans.is_file():
+            m = re.search(r"leaked __libc_start_main = (0x[0-9a-f]+)", trans.read_text(encoding="utf-8"))
+            if m:
+                leak = int(m.group(1), 16)
+        rows = []
+        for version, info in sorted(db.items()):
+            base = leak - info["__libc_start_main"]
+            rows.append([version, f"0x{info['__libc_start_main']:x}", f"0x{base:x}",
+                         "是" if base % 0x1000 == 0 else "否",
+                         f"0x{base + info['system']:x}"])
+    except Exception:
+        leak = 0x9001B540
+        rows = []
+    H.para(doc, f"本次运行泄露到 __libc_start_main = 0x{leak:x}（ASLR 只随机化基址，页内偏移固定）。"
+                f"三个候选 libc 的推导结果如下：")
+    H.table(doc, ["候选 libc", "__libc_start_main 偏移", "推导基址", "页对齐", "将调用的 system 地址"],
+            rows, widths=[2.6, 4.6, 3.6, 2.0, 4.6], font_size=8.5)
+    H.para(doc, "只有 2.23 推出的基址页对齐；2.27/2.31 的基址都带着非零页内偏移，说明假设不成立。"
+                "随后用三个候选分别构造第二轮 payload 并实际执行：2.23 命中预期 system 并拿到 shell；"
+                "2.27 落到 libc 内无关代码（UC_ERR_INSN_INVALID）；2.31 在无关地址读内存"
+                "（UC_ERR_READ_UNMAPPED），都没有到达预期的 system。")
+    screen = SCREENS / "libc_matching.png"
+    if screen.is_file():
+        H.figure(doc, screen, 14.2, "图 6-1 libc 版本匹配实验的输出（错误版本会崩溃，只有 2.23 对齐）")
+    H.para(doc, "方法论：**不要猜 libc**。先用任意已解析符号泄露一个地址，再用“基址必须页对齐”这一约束"
+                "过滤候选；libc-database / libcSearcher 的核心就是这个约束（外加符号偏移指纹）。"
+                "如果所有候选都不对齐，说明泄露的不是你以为的符号，或者目标根本没按预期解析该符号。"
+                "本实验对应工具：bin/libc_db.json、tools/fetch_libcs.py、src/verify/verify_libc.py。")
+
+    H.h2(doc, "6.3 排错清单")
+    H.para(doc, "把上述经验固化成一张表，遇到问题时按顺序排查，基本可以在几分钟内定位到层：")
+    H.table(doc, ["现象", "最可能的原因", "下一步"], [
+        ["eip = 0x41414141 或 0x43434343",
+         "偏移算错（多/少 4 字节，或函数被二次进入）",
+         "在危险函数调用处打印 ebp 与缓冲区地址，按实测值改"],
+        ["跳转后 invalid instruction / 未映射读",
+         "目标地址错（libc 版本、PLT/GOT、gadget 地址）",
+         "核对 ELF 与 libc 的符号偏移，用 leak 反推基址"],
+        ["写只读页（write-protect）",
+         "参数位置错，把代码页/只读段当成了写入目标；或 RELRO 保护",
+         "按“被调用者视角”重排参数；检查 RELRO"],
+        ["拿到 system 但没有 shell",
+         "参数不是 /bin/sh；或 system 被 hook/替换；或 fork 失败",
+         "在 sink 处打印参数；确认字符串地址可读"],
+        ["泄露值与候选 libc 都不页对齐",
+         "泄露的符号不对，或该符号尚未解析（懒绑定）",
+         "改泄露 __libc_start_main 等启动期符号"],
+        ["ld.so 断言 r_info / 版本槽越界",
+         "ret2dlresolve 的字节偏移或 sym_index 选错",
+         "用 rel_addr - DT_JMPREL；选 versym 为 0 的下标"],
+        ["第二次利用必崩、第一次正常",
+         "栈对齐/偏移漂移，或第一次的副作用破坏了状态",
+         "二次进入时重新测量偏移；必要时回到入口重跑"],
+    ], widths=[4.2, 6.4, 6.4], font_size=8.5)
+    H.para(doc, "这份清单的价值在于：它把“玄学失败”拆成了可以观测、可以验证的假设，"
+                "每一条都对应本实验中真实出现过的一次故障。")
+
+
 def ch6(doc) -> None:
-    H.h1(doc, "六、自动化验证与工程实现")
-    H.h2(doc, "6.1 目录结构")
+    H.h1(doc, "七、自动化验证与工程实现")
+    H.h2(doc, "7.1 目录结构")
     H.code(doc,
            "lab2/\n"
            "├── bin/                     # 7 个目标 + libc.so.6 + ld-linux.so.2 + SHA256SUMS\n"
@@ -513,7 +630,7 @@ def ch6(doc) -> None:
            "├── docs/                    # 本报告与插图\n"
            "└── Makefile")
 
-    H.h2(doc, "6.2 验证框架设计")
+    H.h2(doc, "7.2 验证框架设计")
     H.para(doc, "验证不是“看截图”，而是逐项断言。每个用例都检查三件事：控制流是否到达预期的 sink"
                 "（system 或 execve）、参数是否为 /bin/sh、shell 是否真的执行了标记命令。"
                 "核心 hook 在 system 入口读取 [esp+4]，断言后以等价 execve 继续：")
@@ -530,7 +647,7 @@ def ch6(doc) -> None:
                 "标记为可执行、对 ret2libc2 显式恢复 .bss 可写，以补偿仿真器对“NX 关闭”和零填充段的处理差异——"
                 "这两点在真实内核上由页表属性天然满足，报告中已注明。")
 
-    H.h2(doc, "6.3 鲁棒性与可复现性设计")
+    H.h2(doc, "7.3 鲁棒性与可复现性设计")
     for t in [
         "唯一常量源：所有地址集中在 src/common/targets.py，脚本运行前用 assert_target() 校验 NX/PIE/Canary 与 PLT，"
         "二进制被替换会立即报错而不是“静默跑挂”；",
@@ -542,7 +659,7 @@ def ch6(doc) -> None:
     ]:
         H.bullet(doc, t)
 
-    H.h2(doc, "6.4 运行方式")
+    H.h2(doc, "7.4 运行方式")
     H.code(doc,
            "# 方式一：原生 32 位环境（推荐，真实内核）\n"
            "docker compose -f env/docker-compose.yml run --rm lab2a python3 src/run_all.py\n"
@@ -550,13 +667,14 @@ def ch6(doc) -> None:
            "python3 src/run_all.py\n\n"
            "# 方式二：仿真验证（无需 Linux）\n"
            "python3 env/make_rootfs.py\n"
-           "python3 src/verify/verify_all.py\n\n"
+           "python3 src/verify/verify_all.py\n"
+           "python3 src/verify/verify_libc.py      # libc 版本匹配实验\n\n"
            "# 单元：生成并检查某个 payload\n"
            "python3 src/basic/ret2libc2.py --payload-out /tmp/p.bin")
 
 
 def ch7(doc) -> None:
-    H.h1(doc, "七、结果汇总与自评")
+    H.h1(doc, "八、结果汇总与自评")
     rows = [
         ["ret2text", "PASS", "system(\"/bin/sh\") 被调用，shell 执行标记命令"],
         ["ret2shellcode", "PASS", "execve(\"/bin/sh\")，buf2 中 shellcode 执行成功"],
@@ -574,12 +692,12 @@ def ch7(doc) -> None:
     H.para(doc, "加分项方面：选择难度更高的高级题而非中级题；额外实现自动化验证框架与两套可复现环境；"
                 "报告包含原理推导、踩坑记录与方法论总结；仓库保留逐文件提交历史，便于评阅。")
     H.para(doc, "不足：受宿主环境限制，验证以用户态仿真为主，system() 的 fork 以等价 execve 代替；"
-                "真实内核上的演示建议按 6.4 节用 Docker/原生环境补录视频。此外未覆盖 64 位目标与 Full RELRO 场景，"
+                "真实内核上的演示建议按 7.4 节用 Docker/原生环境补录视频。此外未覆盖 64 位目标与 Full RELRO 场景，"
                 "后续可扩展到 ret2csu、SROP 与 BROP。")
 
 
 def ch8(doc) -> None:
-    H.h1(doc, "八、方法论总结（Best Practice）")
+    H.h1(doc, "九、方法论总结（Best Practice）")
     H.para(doc, "把七道题抽象成一条可复用的流程，比记住某个 payload 更有价值：")
     for t in [
         "先保护、后漏洞：checksec 决定可行技术路线（NX 决定要不要 ROP，PIE 决定要不要泄露，RELRO 决定 GOT 能否写）；",
@@ -597,7 +715,7 @@ def ch8(doc) -> None:
 
 
 def ch9(doc) -> None:
-    H.h1(doc, "九、参考资料")
+    H.h1(doc, "十、参考资料")
     refs = [
         "ctf-wiki. 基本 ROP. https://ctf-wiki.org/pwn/linux/user-mode/stackoverflow/x86/basic-rop/",
         "ctf-wiki. 高级 ROP / ret2dlresolve. https://ctf-wiki.org/pwn/linux/user-mode/stackoverflow/x86/advanced-rop/ret2dlresolve/",
@@ -658,6 +776,7 @@ def build(st: dict) -> Path:
     ch3(doc)
     ch4(doc)
     ch5(doc)
+    ch_troubleshoot(doc)
     ch6(doc)
     ch7(doc)
     ch8(doc)

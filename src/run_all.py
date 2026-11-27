@@ -10,6 +10,7 @@ to the shell it obtains, and verifies that the marker comes back.
 """
 from __future__ import annotations
 
+import os
 import sys
 import time
 from pathlib import Path
@@ -27,7 +28,14 @@ TIMEOUT = 8.0
 
 
 def _spawn(name: str):
-    return process([str(targets.binary(name))])
+    binary = targets.binary(name)
+    loader = os.environ.get("LAB2_LOADER")
+    if loader:
+        libdir = os.environ.get("LAB2_LIBDIR", str(targets.BIN_DIR))
+        argv = [loader, "--library-path", libdir, str(binary)]
+    else:
+        argv = [str(binary)]
+    return process(argv)
 
 
 def _check(io, marker: bytes) -> bool:

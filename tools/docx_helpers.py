@@ -99,12 +99,22 @@ def para(doc: Document, text: str, *, size: float = 10.5, bold: bool = False,
                    "left": WD_ALIGN_PARAGRAPH.LEFT}[align]
     if indent:
         p.paragraph_format.first_line_indent = Cm(0.74)
-    for i, part in enumerate(re.split(r"\*\*(.+?)\*\*", text)):
-        if not part:
+    tokens = re.split(r"(\*\*.+?\*\*|``.+?``)", text)
+    for tok in tokens:
+        if not tok:
             continue
-        run = p.add_run(part)
-        _set_run_font(run, BODY_FONT, size, bold or (i % 2 == 1),
-                      RGBColor(*color) if color else None)
+        if tok.startswith("**") and tok.endswith("**") and len(tok) > 4:
+            run = p.add_run(tok[2:-2])
+            _set_run_font(run, BODY_FONT, size, True,
+                          RGBColor(*color) if color else None)
+        elif tok.startswith("``") and tok.endswith("``") and len(tok) > 4:
+            run = p.add_run(tok[2:-2])
+            _set_run_font(run, CODE_FONT, size - 0.5, bold,
+                          RGBColor(*color) if color else None)
+        else:
+            run = p.add_run(tok)
+            _set_run_font(run, BODY_FONT, size, bold,
+                          RGBColor(*color) if color else None)
     return None
 
 

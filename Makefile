@@ -5,6 +5,7 @@
 #   make analysis   regenerate the static analysis under evidence/analysis
 #   make run-all    run every exploit against the local binaries (Linux only)
 #   make report     build docs/report.docx
+#   make slides     build the 5-minute defense deck (docs/slides.pptx)
 #   make video      build the demo video from the verified transcripts
 #   make package    build submission/<name>_<id>_EX2A.zip
 #   make clean      remove caches and generated artefacts
@@ -13,7 +14,7 @@ PY ?= python
 STUDENT ?= 王斐
 STUDENT_ID ?= 2025XXXXXX
 
-.PHONY: all rootfs verify analysis run-all report video package clean
+.PHONY: all rootfs verify analysis run-all report slides video package clean
 
 all: verify report video package
 
@@ -32,6 +33,9 @@ run-all:
 
 report:
 	$(PY) tools/build_report.py --student "$(STUDENT)" --student-id "$(STUDENT_ID)"
+
+slides:
+	$(PY) tools/build_slides.py
 
 video:
 	$(PY) tools/build_video.py

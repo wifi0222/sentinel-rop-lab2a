@@ -21,3 +21,7 @@ desktop.ini
 
 # Personal config (copy from student.example.json)
 student.json
+
+# downloaded .deb caches (libc_candidates/*.so are kept)
+bin/libc_candidates/*.deb
+
