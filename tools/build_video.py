@@ -39,6 +39,7 @@ SCENES = [
     ("ret2libc2", "没有 /bin/sh：用 gets 写入 buf2，再 system(buf2)"),
     ("ret2libc3", "泄露 __libc_start_main，计算 libc 基址后二次溢出执行 system"),
     ("ret2dlresolve", "伪造 Elf32_Rel/Elf32_Sym，让 ld.so 解析出 system（高级题）"),
+    ("ret2dlresolve_manual", "手工构造同样的结构：字节偏移与 versym 索引两个坑"),
 ]
 
 ORDER = [s[0] for s in SCENES]

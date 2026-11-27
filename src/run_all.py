@@ -102,6 +102,15 @@ def run_ret2dlresolve() -> bool:
     return _check(io, b"PWNED_ret2dlresolve")
 
 
+def run_ret2dlresolve_manual() -> bool:
+    import ret2dlresolve_manual as exp
+    elf = ELF(str(exp.BIN), checksec=False)
+    io = _spawn("ret2dlresolve")
+    io.sendline(exp.build_payload(elf))
+    time.sleep(0.3)
+    return _check(io, b"PWNED_ret2dlresolve_manual")
+
+
 CASES = {
     "ret2text": run_ret2text,
     "ret2shellcode": run_ret2shellcode,
@@ -110,6 +119,7 @@ CASES = {
     "ret2libc2": run_ret2libc2,
     "ret2libc3": run_ret2libc3,
     "ret2dlresolve": run_ret2dlresolve,
+    "ret2dlresolve_manual": run_ret2dlresolve_manual,
 }
 
 

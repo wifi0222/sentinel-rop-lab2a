@@ -201,7 +201,7 @@ def term_png(lines: list[str], out: Path, width_chars: int = 96,
 
 def screenshots() -> None:
     order = ["ret2text", "ret2shellcode", "ret2syscall", "ret2libc1",
-             "ret2libc2", "ret2libc3", "ret2dlresolve"]
+             "ret2libc2", "ret2libc3", "ret2dlresolve", "ret2dlresolve_manual"]
     for name in order:
         path = TRANS / f"{name}.txt"
         if not path.is_file():

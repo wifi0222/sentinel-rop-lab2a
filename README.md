@@ -1,7 +1,7 @@
 # 实验 2A：基于栈溢出的 ROP 利用
 
-《软件与系统安全》实验 2A 的完整交付物：6 个基础 ROP 目标 + 1 个高级
-ret2dlresolve 目标，全部带可执行利用脚本、可复现环境与自动化验证。
+《软件与系统安全》实验 2A 的完整交付物：6 个基础 ROP 目标 + 1 个高级 ret2dlresolve 目标
+（自动与手工两种实现），全部带可执行利用脚本、可复现环境与自动化验证。
 
 ## 目录
 
@@ -28,7 +28,7 @@ python3 src/run_all.py
 
 # 2) 无 Linux 宿主：仿真验证
 python3 env/make_rootfs.py          # 下载 Ubuntu 16.04 i386 rootfs（约 140 MB）
-python3 src/verify/verify_all.py    # 七个利用全部执行并断言
+python3 src/verify/verify_all.py    # 八个用例全部执行并断言
 
 # 3) 单题
 python3 src/basic/ret2text.py

@@ -106,7 +106,8 @@ def abstract(doc) -> None:
                 "Elf32_Rel/Elf32_Sym 的细节，并给出伪造结构与地址选择方法。")
     H.para(doc, "除利用本身外，本实验把“可复现”作为一等目标：全部目标二进制随仓库分发并附 SHA256 校验，"
                 "利用脚本统一参数化（本地/远程/payload 导出），并提供两套可执行环境——原生 32 位 "
-                "Docker 镜像与基于 Qiling 的用户态仿真验证框架。七个利用均通过自动化验证并留存运行记录，"
+                "Docker 镜像与基于 Qiling 的用户态仿真验证框架。全部利用（六个基础目标 + ret2dlresolve "
+                "的自动与手工两种实现，共 8 次验证）均通过自动化验证并留存运行记录，"
                 "验证脚本对“控制流是否到达 system/execve、参数是否为 /bin/sh、shell 是否执行成功”逐项断言，"
                 "避免仅凭截图判断成功。")
     p = doc.add_paragraph()
@@ -116,30 +117,43 @@ def abstract(doc) -> None:
     H._set_run_font(r, H.BODY_FONT, 10.5)
 
 
+TOC_ITEMS = [
+    ("一、实验目的与任务", 1), ("二、实验环境与工具链", 1), ("三、背景知识", 1),
+    ("3.1 32 位栈帧与调用约定", 2), ("3.2 二进制保护机制", 2), ("3.3 ROP 原理", 2),
+    ("3.4 PLT/GOT 与延迟绑定", 2), ("3.5 目标程序一览", 2),
+    ("四、基础 ROP 实验", 1),
+    ("4.1 ret2text", 2), ("4.2 ret2shellcode", 2), ("4.3 ret2syscall", 2),
+    ("4.4 ret2libc1", 2), ("4.5 ret2libc2", 2), ("4.6 ret2libc3", 2),
+    ("五、高级 ROP：ret2dlresolve", 1),
+    ("5.1 赛题条件与难点", 2), ("5.2 动态链接的关键数据结构", 2),
+    ("5.3 伪造布局与地址选择", 2), ("5.4 利用链实现", 2), ("5.5 验证结果", 2),
+    ("5.6 讨论：RELRO、检测与防御", 2),
+    ("六、自动化验证与工程实现", 1), ("七、结果汇总与自评", 1),
+    ("八、方法论总结（Best Practice）", 1), ("九、参考资料", 1),
+    ("附录 A 复现命令", 1), ("附录 B Git 提交记录", 1), ("附录 C 二进制校验和", 1),
+]
+
+
 def toc(doc) -> None:
+    from docx.enum.text import WD_TAB_ALIGNMENT, WD_TAB_LEADER
+
     H.h1(doc, "目录")
-    items = [
-        ("一、实验目的与任务", 1), ("二、实验环境与工具链", 1), ("三、背景知识", 1),
-        ("3.1 32 位栈帧与调用约定", 2), ("3.2 二进制保护机制", 2), ("3.3 ROP 原理", 2),
-        ("3.4 PLT/GOT 与延迟绑定", 2), ("3.5 目标程序一览", 2),
-        ("四、基础 ROP 实验", 1),
-        ("4.1 ret2text", 2), ("4.2 ret2shellcode", 2), ("4.3 ret2syscall", 2),
-        ("4.4 ret2libc1", 2), ("4.5 ret2libc2", 2), ("4.6 ret2libc3", 2),
-        ("五、高级 ROP：ret2dlresolve", 1),
-        ("5.1 赛题条件与难点", 2), ("5.2 动态链接的关键数据结构", 2),
-        ("5.3 伪造布局与地址选择", 2), ("5.4 利用链实现", 2), ("5.5 验证结果", 2),
-        ("5.6 讨论：RELRO、检测与防御", 2),
-        ("六、自动化验证与工程实现", 1), ("七、结果汇总与自评", 1),
-        ("八、方法论总结（Best Practice）", 1), ("九、参考资料", 1),
-        ("附录 A 复现命令", 1), ("附录 B Git 提交记录", 1), ("附录 C 二进制校验和", 1),
-    ]
-    for text, level in items:
+    pages = {}
+    toc_file = LAB_ROOT / "docs" / "toc_pages.json"
+    if toc_file.is_file():
+        pages = json.loads(toc_file.read_text(encoding="utf-8"))
+    for text, level in TOC_ITEMS:
         p = doc.add_paragraph()
         p.paragraph_format.left_indent = Cm(0.0 if level == 1 else 0.8)
         p.paragraph_format.space_after = Cm(0.15)
+        p.paragraph_format.tab_stops.add_tab_stop(
+            Cm(15.4), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
         run = p.add_run(text)
         H._set_run_font(run, H.HEAD_FONT if level == 1 else H.BODY_FONT,
                         10.5 if level == 1 else 10, bold=(level == 1))
+        if text in pages:
+            run2 = p.add_run("\t" + str(pages[text]))
+            H._set_run_font(run2, H.BODY_FONT, 10)
     H.page_break(doc)
 
 
@@ -168,7 +182,8 @@ def ch1(doc) -> None:
         ["5", "ret2libc2", "基础", "无 /bin/sh，用 gets 合成字符串后调用 system"],
         ["6", "ret2libc3", "基础", "泄露 __libc_start_main，计算 libc 基址后二次溢出"],
         ["7", "ret2dlresolve", "高级", "伪造重定位结构，让 ld.so 解析出 system"],
-    ], widths=[1.2, 3.6, 1.8, 9.6])
+        ["8", "ret2dlresolve（手工版）", "加分", "不用 pwntools 辅助，手工构造 Elf32_Rel/Sym 并处理 versym"],
+    ], widths=[1.2, 3.9, 1.5, 9.6])
 
     H.h2(doc, "1.3 提交要求")
     H.para(doc, "按课程要求，实验以 ZIP 包提交，目录组织如下（不做 rar/7z 压缩、不加密）：")
@@ -387,6 +402,15 @@ def ch5(doc) -> None:
                 "Elf32_Sym（st_name 指向字符串 \"system\"，st_info 为 GLOBAL|FUNC）以及对应字符串表，"
                 "再以 PLT[0] 的地址 + 伪造的 reloc_index 发起“解析请求”，ld.so 就会把 system 的真实地址"
                 "写入 r_offset 并跳转过去。")
+    H.para(doc, "本题目标二进制中与上述过程相关的地址（由 tools/elfkit.py 从 .dynamic 段读出）如下，"
+                "后文的伪造地址都以它们为基准：")
+    H.table(doc, ["动态表项", "地址", "用途"], [
+        ["DT_JMPREL", "0x08048324", ".rel.plt 起点，PLT0 的字节偏移相对它计算"],
+        ["DT_SYMTAB", "0x080481cc", ".dynsym 起点，r_info 中的符号下标相对它计算"],
+        ["DT_STRTAB", "0x0804826c", ".dynstr 起点，st_name 相对它计算"],
+        ["DT_VERSYM", "0x080482d8", ".gnu.version，_dl_fixup 会按符号下标查版本"],
+        ["PLT[0]", "0x08048370", "延迟绑定的公共入口，跳转到 ld.so"],
+    ], widths=[3.2, 3.2, 9.8], font_size=8.5)
 
     H.h2(doc, "5.3 伪造布局与地址选择")
     H.para(doc, "pwntools 的 Ret2dlresolvePayload 会自动选择 .bss 末尾对齐后的地址并生成三块结构。"
@@ -403,6 +427,7 @@ def ch5(doc) -> None:
     H.figure(doc, FIG / "fig_chain_ret2dlresolve.png", 10.6, "图 5-2 ret2dlresolve 的栈布局")
 
     H.h2(doc, "5.4 利用链实现")
+    H.h3(doc, "5.4.1 pwntools 自动构造")
     H.para(doc, "第一段 ROP 调用 read(0, data_addr, n)，把伪造结构从标准输入读入；第二段以 PLT[0] 为入口、"
                 "附上 reloc_index 与 \"/bin/sh\" 参数，触发动态链接器解析。pwntools 会自动处理栈对齐与参数排布：")
     H.code(doc,
@@ -414,10 +439,46 @@ def ch5(doc) -> None:
     H.para(doc, "注意第一次 read 只读取 0x100 字节，恰好容纳 0x70 的链与少量填充；伪造结构位于输入的第 0x100 "
                 "字节之后，由链中的第二次 read 读入。发送时一次 sendline 即可，两个 read 会按顺序消费。")
 
+    H.h3(doc, "5.4.2 手工构造：直接与 _dl_fixup 对话")
+    H.para(doc, "为了确认自己真的理解链接器而不是“会调库”，本实验另外实现了 src/advanced/ret2dlresolve_manual.py："
+                "从头计算重定位下标、伪造 Elf32_Rel/Elf32_Sym、并处理 glibc _dl_fixup 的两个隐藏要求。"
+                "这一步踩到了两个非常典型的坑，值得记录：")
+    H.para(doc, "第一，i386 的 PLT0 推入栈的是 DT_JMPREL 的**字节偏移**，不是“第几条表项”。"
+                "最初按 64 位直觉写成 (rel_addr - jmprel)/8，ld.so 读到错误的表项，直接触发 "
+                "“_dl_fixup: Assertion `ELFW(R_TYPE)(reloc->r_info) == ELF_MACHINE_JMP_SLOT' failed”；"
+                "改成 rel_addr - jmprel（字节）后，r_info 才被正确解析。")
+    H.para(doc, "第二，_dl_fixup 还会用 sym_index 去查 DT_VERSYM，取出版本号后访问 l_versions[]。"
+                "如果伪造符号落在一个“随机”的表项上，versym 的取值可能指向越界的版本槽，"
+                "表现为 ld.so 在 strcmp 中读取未映射内存。解决办法是选一个 sym_index，"
+                "使 DT_SYMTAB + index*16 落在可写的 .bss，同时 DT_VERSYM + index*2 指向 .text 中一段 0x0000"
+                "（版本号为 0，等价于“无版本要求”）。本题中 index=0x227 同时满足两个条件。")
+    H.table(doc, ["字段", "取值", "说明"], [
+        ["r_offset", "0x0804a500", "假 GOT 槽，ld.so 把解析到的 system 写在这里"],
+        ["r_info", "0x00022707", "(sym_index=0x227) << 8 | R_386_JMP_SLOT(7)"],
+        ["st_name", "0x000021f4", "\"system\" 相对 DT_STRTAB(0x0804826c) 的偏移"],
+        ["st_info", "0x12", "GLOBAL | FUNC"],
+        ["伪造 Rel 地址", "0x0804a400", "push 的字节偏移 = 0x0804a400 - 0x08048324 = 0x20dc"],
+        ["伪造 Sym 地址", "0x0804a43c", "恰为 DT_SYMTAB(0x080481cc) + 0x227*16"],
+        ["字符串", "0x0804a460", "\"system\\0\"，紧随其后是 \"/bin/sh\\0\""],
+    ], widths=[3.0, 3.4, 9.8], font_size=8.5)
+    H.code(doc,
+           "reloc_offset = rel_addr - jmprel          # i386: 字节偏移\n"
+           "r_info = (SYM_INDEX << 8) | 7             # R_386_JMP_SLOT\n"
+           "rel = p32(FAKE_GOT) + p32(r_info)\n"
+           "sym = p32(str_addr - strtab) + p32(0) + p32(0) + bytes([0x12, 0, 0, 0])\n"
+           "chain = p32(read_plt) + p32(pop2) + p32(0) + p32(BASE) \\\n"
+           "      + p32(plt0) + p32(reloc_offset) + p32(0) + p32(binsh)", size=8)
+    H.para(doc, "手工版同样通过了自动化验证（图 5-4），且与 pwntools 版使用同一目标、同一套 hook，"
+                "差别只在于结构的来源。这既是对“自动工具黑盒”的校验，也说明 ret2dlresolve 的关键并不在于"
+                "payload 多复杂，而在于是否吃透了 _dl_fixup 的输入。")
+    screen2 = SCREENS / "ret2dlresolve_manual.png"
+    if screen2.is_file():
+        H.figure(doc, screen2, 14.2, "图 5-4 手工构造版的运行记录")
+
     H.h2(doc, "5.5 验证结果")
     H.para(doc, "在 Qiling 仿真中，伪造的重定位触发了 ld.so 的符号解析，system 被调用并执行 /bin/sh，"
                 "shell 成功执行 echo 标记；验证脚本同时打印了仿真环境中的 libc 基址与 system 地址，"
-                "证明解析结果与预期一致。")
+                "证明解析结果与预期一致。自动版与手工版分别得到 1 次 PASS。")
     screen = SCREENS / "ret2dlresolve.png"
     if screen.is_file():
         H.figure(doc, screen, 14.2, "图 5-3 ret2dlresolve 运行记录")
@@ -504,10 +565,12 @@ def ch7(doc) -> None:
         ["ret2libc2", "PASS", "gets 写入 /bin/sh 后 system(buf2)"],
         ["ret2libc3", "PASS", "泄露 __libc_start_main，二次溢出成功"],
         ["ret2dlresolve", "PASS", "ld.so 解析伪造重定位，system 被调用"],
+        ["ret2dlresolve（手工版）", "PASS", "手工构造 Elf32_Rel/Sym，处理字节偏移与 versym"],
     ]
-    H.table(doc, ["目标", "结果", "关键证据"], rows, widths=[3.6, 2.0, 10.2])
-    H.para(doc, "对照课程要求：完成了全部 6 个基础目标（超过“4~5 种”的要求），并完成 1 个高级 ROP 专题；"
-                "高级专题正文约 5 页，满足“4 页以上”的要求；提供演示视频、源码、报告与 Git 记录。")
+    H.table(doc, ["目标", "结果", "关键证据"], rows, widths=[4.4, 1.8, 9.6])
+    H.para(doc, "对照课程要求：完成了全部 6 个基础目标（超过“4~5 种”的要求），并完成 1 个高级 ROP 专题，"
+                "且给出自动与手工两种实现（共 8 次验证通过）；高级专题正文约 6 页，满足“4 页以上”的要求；"
+                "提供演示视频、源码、报告与 Git 记录。")
     H.para(doc, "加分项方面：选择难度更高的高级题而非中级题；额外实现自动化验证框架与两套可复现环境；"
                 "报告包含原理推导、踩坑记录与方法论总结；仓库保留逐文件提交历史，便于评阅。")
     H.para(doc, "不足：受宿主环境限制，验证以用户态仿真为主，system() 的 fork 以等价 execve 代替；"

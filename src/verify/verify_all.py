@@ -202,6 +202,47 @@ def run_ret2dlresolve(echo: bool = True) -> dict:
     return _finish("ret2dlresolve", emu, checks, hit and "PWNED_ret2dlresolve" in emu.text)
 
 
+def run_ret2dlresolve_manual(echo: bool = True) -> dict:
+    """Same target, but the fake Rel/Sym are built by hand (no pwntools helper)."""
+    import ret2dlresolve_manual as exp
+
+    emu = Emu("ret2dlresolve", echo=echo)
+    emu.make_writable(0x804A000, 0x2000)
+    installed = {}
+
+    def setup(ql):
+        base = emu.libc_base()
+        system_addr = base + targets.libc_offsets()["system"]
+        installed["base"] = base
+        installed["system"] = system_addr
+        emu.pivot_system(system_addr)
+
+    from elftools.elf.elffile import ELFFile
+    from elftools.elf.sections import SymbolTableSection
+
+    with open(targets.binary("ret2dlresolve"), "rb") as f:
+        elf = ELFFile(f)
+        main_addr = None
+        for sec in elf.iter_sections():
+            if isinstance(sec, SymbolTableSection):
+                for s in sec.iter_symbols():
+                    if s.name == "main":
+                        main_addr = s["st_value"]
+    emu.ql.hook_address(setup, main_addr)
+
+    from pwn import ELF, context
+
+    context.log_level = "error"
+    payload = exp.build_payload(ELF(str(targets.binary("ret2dlresolve")), checksec=False))
+    emu.feed(payload + b"\n", b"echo PWNED_ret2dlresolve_manual; exit\n")
+    emu.run()
+    hit = any(e[0] == "system" and _is_binsh(e[1]) for e in emu.events)
+    checks = [f"manual Elf32_Rel/Elf32_Sym resolved by ld.so: {hit}",
+              f"marker in output: {'PWNED_ret2dlresolve_manual' in emu.text}"]
+    return _finish("ret2dlresolve_manual", emu, checks,
+                   hit and "PWNED_ret2dlresolve_manual" in emu.text)
+
+
 CASES = {
     "ret2text": run_ret2text,
     "ret2shellcode": run_ret2shellcode,
@@ -210,6 +251,7 @@ CASES = {
     "ret2libc2": run_ret2libc2,
     "ret2libc3": run_ret2libc3,
     "ret2dlresolve": run_ret2dlresolve,
+    "ret2dlresolve_manual": run_ret2dlresolve_manual,
 }
 
 
