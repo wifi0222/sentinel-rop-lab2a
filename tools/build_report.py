@@ -236,6 +236,8 @@ def ch2(doc) -> None:
                 "程序时 sigreturn 的 cs/ss 必须是 0x23/0x2b（pwntools 默认的 0x73/0x7b 会 SIGSEGV）；"
                 "二是 ret2shellcode 依赖 READ_IMPLIES_EXEC 让 .bss 可执行，而通过外部 loader 启动时该"
                 "personality 不会继承，需要 tools/exec_personality.py 显式设置。")
+    H.para(doc, "报告中的终端截图与 docs/play_real.mp4 均来自该虚拟机的真实屏幕截图与录屏；"
+                "docs/play.mp4 是仿真环境下的完整演示视频，作为补充材料保留。")
 
 
 def ch3(doc) -> None:
@@ -316,7 +318,11 @@ def figure_shot(doc, name: str, width: float, caption: str) -> None:
     real = SCREENS / "real" / f"{name}.png"
     path = real if real.is_file() else SCREENS / f"{name}.png"
     if path.is_file():
-        H.figure(doc, path, width, caption + ("（真实终端截图）" if real.is_file() else ""))
+        if real.is_file():
+            clean = caption.replace("（自动化验证输出）", "")
+            H.figure(doc, path, min(width + 1.2, 15.5), clean + "（真实终端截图）")
+        else:
+            H.figure(doc, path, width, caption)
 
 
 def challenge(doc, key: str, data: dict, section: str, extra: str = "") -> None:
