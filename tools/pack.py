@@ -72,10 +72,14 @@ def build(st: dict) -> Path:
             shutil.copy2(p, src_dir / item)
     # supporting material belongs with the code as well
     (src_dir / "docs").mkdir(exist_ok=True)
-    for extra in ("report.docx", "slides.pptx", "NATIVE_RECORD.md", "SUBMIT.md", "play_native.mp4"):
+    for extra in ("report.docx", "slides.pptx", "NATIVE_RECORD.md", "REAL_CAPTURE.md",
+                  "SUBMIT.md", "play_native.mp4"):
         src = LAB_ROOT / "docs" / extra
         if src.is_file():
             shutil.copy2(src, src_dir / "docs" / extra)
+    real_shots = LAB_ROOT / "evidence" / "screens" / "real"
+    if real_shots.is_dir():
+        copy_tree(real_shots, src_dir / "evidence" / "screens" / "real")
     native_cast = LAB_ROOT / "evidence" / "native" / "session-native.cast"
     if native_cast.is_file():
         shutil.copy2(native_cast, src_dir / "docs" / "session-native.cast")
@@ -84,7 +88,9 @@ def build(st: dict) -> Path:
         p = LAB_ROOT / "docs" / f"report.{suffix}"
         if p.is_file():
             shutil.copy2(p, folder / f"{base}_report.{suffix}")
-    video = LAB_ROOT / "docs" / "play.mp4"
+    video = LAB_ROOT / "docs" / "play_real.mp4"
+    if not video.is_file():
+        video = LAB_ROOT / "docs" / "play.mp4"
     if video.is_file():
         shutil.copy2(video, folder / f"{base}_play.mp4")
 

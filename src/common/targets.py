@@ -123,20 +123,28 @@ def libc_offsets(path: Path | None = None) -> Dict[str, int]:
     }
 
 
+def _nx_enabled(path) -> bool:
+    """Read PT_GNU_STACK directly (pwntools returns None on some builds)."""
+    from elftools.elf.elffile import ELFFile
+
+    with open(path, "rb") as f:
+        elf = ELFFile(f)
+        for seg in elf.iter_segments():
+            if seg["p_type"] == "PT_GNU_STACK":
+                return not (seg["p_flags"] & 1)
+    return True
+
+
 def assert_target(name: str, elf) -> None:
     """Fail fast when the binary in bin/ is not the one we analysed."""
     want = CHALLENGES[name]
-    got = {
-        "nx": elf.nx,
-        "pie": elf.pie,
-        "canary": elf.canary,
-    }
-    expected_nx = name == "ret2shellcode"   # only this one is non-executable-stack
-    if got["nx"] != expected_nx:
-        raise SystemExit(f"[!] {name}: NX={got['nx']}, expected {expected_nx}")
-    if got["pie"]:
+    nx = _nx_enabled(elf.path)
+    expected_nx = name != "ret2shellcode"   # only this one has an executable stack
+    if nx != expected_nx:
+        raise SystemExit(f"[!] {name}: NX={nx}, expected {expected_nx}")
+    if elf.pie:
         raise SystemExit(f"[!] {name}: PIE is on, addresses in targets.py are stale")
-    if got["canary"]:
+    if elf.canary:
         raise SystemExit(f"[!] {name}: stack canary found, exploit chain invalid")
     # spot-check the addresses we are about to hard-code
     if name in ("ret2text", "ret2libc1", "ret2libc2", "ret2libc3"):

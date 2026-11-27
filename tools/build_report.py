@@ -311,6 +311,14 @@ def basic_intro(doc) -> None:
     ], widths=[2.6, 5.4, 8.2])
 
 
+def figure_shot(doc, name: str, width: float, caption: str) -> None:
+    """Use a real screenshot if the user captured one, else the rendered one."""
+    real = SCREENS / "real" / f"{name}.png"
+    path = real if real.is_file() else SCREENS / f"{name}.png"
+    if path.is_file():
+        H.figure(doc, path, width, caption + ("（真实终端截图）" if real.is_file() else ""))
+
+
 def challenge(doc, key: str, data: dict, section: str, extra: str = "") -> None:
     H.h2(doc, f"{section} {data['title']}")
     H.para(doc, f"**保护**：{data['protections']}", indent=False)
@@ -332,9 +340,8 @@ def challenge(doc, key: str, data: dict, section: str, extra: str = "") -> None:
     H.h3(doc, "利用脚本要点")
     H.code(doc, "\n".join(data["exp"]))
 
-    screen = SCREENS / f"{key}.png"
-    if screen.is_file():
-        H.figure(doc, screen, 14.2, f"图 {section}-2 {data['title']} 的运行记录（自动化验证输出）")
+    figure_shot(doc, key, 14.2,
+                f"图 {section}-2 {data['title']} 的运行记录（自动化验证输出）")
 
 
 def ch4(doc) -> None:
@@ -483,17 +490,13 @@ def ch5(doc) -> None:
     H.para(doc, "手工版同样通过了自动化验证（图 5-4），且与 pwntools 版使用同一目标、同一套 hook，"
                 "差别只在于结构的来源。这既是对“自动工具黑盒”的校验，也说明 ret2dlresolve 的关键并不在于"
                 "payload 多复杂，而在于是否吃透了 _dl_fixup 的输入。")
-    screen2 = SCREENS / "ret2dlresolve_manual.png"
-    if screen2.is_file():
-        H.figure(doc, screen2, 14.2, "图 5-4 手工构造版的运行记录")
+    figure_shot(doc, "ret2dlresolve_manual", 14.2, "图 5-4 手工构造版的运行记录")
 
     H.h2(doc, "5.5 验证结果")
     H.para(doc, "在 Qiling 仿真中，伪造的重定位触发了 ld.so 的符号解析，system 被调用并执行 /bin/sh，"
                 "shell 成功执行 echo 标记；验证脚本同时打印了仿真环境中的 libc 基址与 system 地址，"
                 "证明解析结果与预期一致。自动版与手工版分别得到 1 次 PASS。")
-    screen = SCREENS / "ret2dlresolve.png"
-    if screen.is_file():
-        H.figure(doc, screen, 14.2, "图 5-3 ret2dlresolve 运行记录")
+    figure_shot(doc, "ret2dlresolve", 14.2, "图 5-3 ret2dlresolve 运行记录")
 
     H.h2(doc, "5.6 讨论：RELRO、检测与防御")
     H.para(doc, "ret2dlresolve 成立的根因是“重定位表位于可写内存且其内容可被攻击者控制”。"
@@ -543,9 +546,7 @@ def ch5(doc) -> None:
                 "再用同一基址跑完整两阶段，断言 system(\"/bin/sh\") 被调用且 shell 执行了标记命令。"
                 "amd64 的 libc 偏移由 tools/fetch_libcs.py 从 rootfs 内的 libc-2.23.so 直接解析，"
                 "并写入 bin/libc_db.json 的 2.23-amd64 项。")
-    screen3 = SCREENS / "ret2csu.png"
-    if screen3.is_file():
-        H.figure(doc, screen3, 14.2, "图 5-5 64 位 ret2csu 的运行记录")
+    figure_shot(doc, "ret2csu", 14.2, "图 5-5 64 位 ret2csu 的运行记录")
     H.para(doc, "这题的价值在于对照：32 位用栈传参、64 位必须找 pop rdi 类 gadget；"
                 "32 位可借 PLT 直接调用，64 位在没有 write 导入时只能借 csu 的间接调用；"
                 "而“栈对齐、参数位置、偏移漂移”这些坑在两个架构上同样存在。")
@@ -578,9 +579,7 @@ def ch5(doc) -> None:
                 "恢复 edi/esi/ebp/esp/ebx/edx/ecx/eax/eip——然后再让 Qiling 执行第二次 int 0x80。"
                 "换句话说，攻击侧（伪造 frame）是真实执行的，内核侧由验证器补全；这与 system() 的 fork 处理是同一类"
                 "“仿真器缺口补全”，报告在此明确标注。")
-    screen4 = SCREENS / "srop.png"
-    if screen4.is_file():
-        H.figure(doc, screen4, 14.2, "图 5-6 32 位 SROP 的运行记录")
+    figure_shot(doc, "srop", 14.2, "图 5-6 32 位 SROP 的运行记录")
 
 
 
@@ -684,9 +683,8 @@ def ch_troubleshoot(doc) -> None:
                 "随后用三个候选分别构造第二轮 payload 并实际执行：2.23 命中预期 system 并拿到 shell；"
                 "2.27 落到 libc 内无关代码（UC_ERR_INSN_INVALID）；2.31 在无关地址读内存"
                 "（UC_ERR_READ_UNMAPPED），都没有到达预期的 system。")
-    screen = SCREENS / "libc_matching.png"
-    if screen.is_file():
-        H.figure(doc, screen, 14.2, "图 6-1 libc 版本匹配实验的输出（错误版本会崩溃，只有 2.23 对齐）")
+    figure_shot(doc, "libc_matching", 14.2,
+                "图 6-1 libc 版本匹配实验的输出（错误版本会崩溃，只有 2.23 对齐）")
     H.para(doc, "方法论：**不要猜 libc**。先用任意已解析符号泄露一个地址，再用“基址必须页对齐”这一约束"
                 "过滤候选；libc-database / libcSearcher 的核心就是这个约束（外加符号偏移指纹）。"
                 "如果所有候选都不对齐，说明泄露的不是你以为的符号，或者目标根本没按预期解析该符号。"

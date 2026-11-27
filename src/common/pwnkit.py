@@ -46,18 +46,42 @@ def start(binary: Path, args: argparse.Namespace):
     return process(argv)
 
 
+def _elf_header(path: Path) -> tuple[int, bool]:
+    """(bits, needs_loader) for an ELF file."""
+    from elftools.elf.elffile import ELFFile
+
+    with open(path, "rb") as f:
+        bits = 64 if f.read(5)[4] == 2 else 32
+    with open(path, "rb") as f:
+        try:
+            elf = ELFFile(f)
+            dynamic = any(seg["p_type"] == "PT_INTERP" for seg in elf.iter_segments())
+        except Exception:
+            dynamic = True
+    return bits, dynamic
+
+
 def _argv(binary: Path) -> list[str]:
     """Command line for the target.
 
     On hosts whose glibc is not 2.23 (e.g. Ubuntu 22.04) set
-    `LAB2_LOADER=bin/ld-linux.so.2` so the binaries run against the bundled
-    loader+libc, exactly like the analysis environment.
+    ``LAB2_LOADER`` / ``LAB2_LOADER64`` so the binaries run against the bundled
+    loader+libc, exactly like the analysis environment.  Static binaries are
+    executed directly, and ret2shellcode (which jumps into ``.bss``) is wrapped
+    by ``tools/exec_personality.py`` to restore READ_IMPLIES_EXEC.
     """
-    loader = os.environ.get("LAB2_LOADER")
-    if loader:
-        libdir = os.environ.get("LAB2_LIBDIR", str(binary.parent))
-        return [loader, "--library-path", libdir, str(binary)]
-    return [str(binary)]
+    bits, dynamic = _elf_header(binary)
+    if not dynamic:
+        return [str(binary)]
+    loader = os.environ.get("LAB2_LOADER64" if bits == 64 else "LAB2_LOADER")
+    if not loader:
+        return [str(binary)]
+    libdir = os.environ.get(
+        "LAB2_LIBDIR64" if bits == 64 else "LAB2_LIBDIR", str(binary.parent))
+    if bits == 32 and binary.name == "ret2shellcode":
+        launcher = Path(__file__).absolute().parents[2] / "tools" / "exec_personality.py"
+        return [sys.executable, str(launcher), loader, libdir, str(binary)]
+    return [loader, "--library-path", libdir, str(binary)]
 
 
 def sendline(io, data: bytes) -> None:
