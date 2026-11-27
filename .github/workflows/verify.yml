@@ -61,5 +61,7 @@ jobs:
         run: python src/verify/verify_all.py
       - name: 64-bit ret2csu
         run: python src/verify/verify_ret2csu.py
+      - name: 32-bit SROP
+        run: python src/verify/verify_srop.py
       - name: libc matching experiment
         run: python src/verify/verify_libc.py

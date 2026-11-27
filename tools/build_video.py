@@ -41,6 +41,7 @@ SCENES = [
     ("ret2dlresolve", "伪造 Elf32_Rel/Elf32_Sym，让 ld.so 解析出 system（高级题）"),
     ("ret2dlresolve_manual", "手工构造同样的结构：字节偏移与 versym 索引两个坑"),
     ("ret2csu", "64 位 __libc_csu_init gadget：puts 泄露 + pop rdi 调 system"),
+    ("srop", "SROP：伪造 sigcontext，让内核恢复寄存器并 execve"),
 ]
 
 ORDER = [s[0] for s in SCENES]
@@ -150,8 +151,8 @@ def final_scene() -> Image.Image:
     img = Image.new("RGB", (W, H), "#0d1117")
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 6], fill="#2e7d32")
-    centered(d, "9 / 9  PASS", font(CJK, 62), 220, "#7ee787")
-    centered(d, "六个基础 ROP + ret2dlresolve（两种实现）+ 64 位 ret2csu 全部通过验证",
+    centered(d, "10 / 10  PASS", font(CJK, 62), 220, "#7ee787")
+    centered(d, "六个基础 ROP + ret2dlresolve（两种实现）+ 64 位 ret2csu + 32 位 SROP 全部通过验证",
              font(CJK, 24), 330, "#c9d1d9")
     centered(d, "运行记录：evidence/transcripts/    报告：docs/report.pdf",
              font(CJK, 20), 400, "#8b949e")

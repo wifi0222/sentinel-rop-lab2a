@@ -107,7 +107,7 @@ def abstract(doc) -> None:
     H.para(doc, "除利用本身外，本实验把“可复现”作为一等目标：全部目标二进制随仓库分发并附 SHA256 校验，"
                 "利用脚本统一参数化（本地/远程/payload 导出），并提供两套可执行环境——原生 32 位 "
                 "Docker 镜像与基于 Qiling 的用户态仿真验证框架。全部利用（六个基础目标 + ret2dlresolve "
-                "的自动与手工两种实现、以及 64 位 ret2csu，共 9 次验证）均通过自动化验证并留存运行记录，"
+                "的自动与手工两种实现、64 位 ret2csu 与 32 位 SROP，共 10 次验证）均通过自动化验证并留存运行记录，"
                 "验证脚本对“控制流是否到达 system/execve、参数是否为 /bin/sh、shell 是否执行成功”逐项断言，"
                 "避免仅凭截图判断成功。报告另设“失败案例与排错方法论”一章：复盘三个真实踩坑，"
                 "并用 2.23/2.27/2.31 三个 i386 libc 做了版本匹配实验，说明错误 libc 为何必然失败。")
@@ -128,7 +128,7 @@ TOC_ITEMS = [
     ("五、高级 ROP：ret2dlresolve", 1),
     ("5.1 赛题条件与难点", 2), ("5.2 动态链接的关键数据结构", 2),
     ("5.3 伪造布局与地址选择", 2), ("5.4 利用链实现", 2), ("5.5 验证结果", 2),
-    ("5.6 讨论：RELRO、检测与防御", 2), ("5.7 扩展：64 位 ret2csu", 2),
+    ("5.6 讨论：RELRO、检测与防御", 2), ("5.7 扩展：64 位 ret2csu", 2), ("5.8 扩展：32 位 SROP", 2),
     ("六、失败案例与排错方法论", 1),
     ("6.1 三个真实失败案例", 2), ("6.2 libc 版本匹配实验", 2), ("6.3 排错清单", 2),
     ("七、自动化验证与工程实现", 1), ("八、结果汇总与自评", 1),
@@ -187,6 +187,7 @@ def ch1(doc) -> None:
         ["7", "ret2dlresolve", "高级", "伪造重定位结构，让 ld.so 解析出 system"],
         ["8", "ret2dlresolve（手工版）", "加分", "不用 pwntools 辅助，手工构造 Elf32_Rel/Sym 并处理 versym"],
         ["9", "ret2csu（64 位）", "扩展", "__libc_csu_init gadget + puts 泄露 + pop rdi;ret"],
+        ["10", "SROP（32 位）", "扩展", "sigreturn + 伪造 sigcontext，一条链完成 execve"],
     ], widths=[1.2, 3.9, 1.5, 9.6])
 
     H.h2(doc, "1.3 提交要求")
@@ -542,6 +543,40 @@ def ch5(doc) -> None:
                 "32 位可借 PLT 直接调用，64 位在没有 write 导入时只能借 csu 的间接调用；"
                 "而“栈对齐、参数位置、偏移漂移”这些坑在两个架构上同样存在。")
 
+    H.h2(doc, "5.8 扩展：32 位 SROP")
+    H.para(doc, "SROP（sigreturn-oriented programming）换了一个思路：不去拼 gadget，而是让进程执行 "
+                "``sigreturn`` 系统调用（i386 上 eax=0x77），内核会从栈上的 sigcontext 里恢复整套寄存器"
+                "（含 eip）。如果这份 sigcontext 是攻击者伪造的，就等于让内核替我们完成一次任意上下文切换。"
+                "它特别适合本题这种“目标没有 libc、gadget 很少”的场景。")
+    H.para(doc, "本实验在 ret2syscall 的静态目标上实现：先 pop eax=0x77、int 0x80 进入内核；"
+                "sigcontext 里把 eax 设为 11（execve）、ebx 设为 \"/bin/sh\"、ecx/edx 清零、eip 指回 "
+                "int 0x80。内核恢复上下文后再次执行 int 0x80，就完成了 execve。整条链只有 3 个栈字 + 80 字节 frame，"
+                "比 ret2syscall 的 7 个栈字更短。")
+    H.table(doc, ["sigcontext 字段（i386）", "偏移", "本实验取值"], [
+        ["edi / esi / ebp", "0x10 / 0x14 / 0x18", "0"],
+        ["esp", "0x1c", "\"/bin/sh\" 附近的临时栈"],
+        ["ebx / edx / ecx", "0x20 / 0x24 / 0x28", "\"/bin/sh\" / 0 / 0"],
+        ["eax", "0x2c", "11（__NR_execve）"],
+        ["eip", "0x38", "0x08049421（int 0x80）"],
+        ["cs / eflags / ss", "0x3c 起", "由 SigreturnFrame 填默认值"],
+    ], widths=[4.6, 4.0, 7.4], font_size=8.5)
+    H.code(doc,
+           "context.kernel = 'i386'            # i386 内核的 sigcontext 布局\n"
+           "frame = SigreturnFrame()\n"
+           "frame.eax, frame.ebx = 11, BIN_SH\n"
+           "frame.eip = INT80\n"
+           "payload = flat(b'A'*0x70, p32(POP_EAX), p32(0x77), p32(INT80), bytes(frame))")
+    H.para(doc, "验证时有一个诚实的说明：Qiling 映射了 syscall 119，但它的 sigreturn 实现在恢复 TLS（gs/fs）时"
+                "会调用 set_thread_area 失败。验证器因此在 int 0x80 处自行实现内核侧语义——按 sigcontext 布局"
+                "恢复 edi/esi/ebp/esp/ebx/edx/ecx/eax/eip——然后再让 Qiling 执行第二次 int 0x80。"
+                "换句话说，攻击侧（伪造 frame）是真实执行的，内核侧由验证器补全；这与 system() 的 fork 处理是同一类"
+                "“仿真器缺口补全”，报告在此明确标注。")
+    screen4 = SCREENS / "srop.png"
+    if screen4.is_file():
+        H.figure(doc, screen4, 14.2, "图 5-6 32 位 SROP 的运行记录")
+
+
+
 
 def ch_troubleshoot(doc) -> None:
     import re
@@ -732,10 +767,11 @@ def ch7(doc) -> None:
         ["ret2dlresolve", "PASS", "ld.so 解析伪造重定位，system 被调用"],
         ["ret2dlresolve（手工版）", "PASS", "手工构造 Elf32_Rel/Sym，处理字节偏移与 versym"],
         ["ret2csu（64 位）", "PASS", "__libc_csu_init 泄露 puts，pop rdi 调用 system"],
+        ["SROP（32 位）", "PASS", "sigreturn 恢复伪造上下文后 execve"],
     ]
     H.table(doc, ["目标", "结果", "关键证据"], rows, widths=[4.4, 1.8, 9.6])
     H.para(doc, "对照课程要求：完成了全部 6 个基础目标（超过“4~5 种”的要求），并完成 1 个高级 ROP 专题，"
-                "给出自动与手工两种实现，并额外完成 64 位 ret2csu（共 9 次验证通过）；高级专题正文约 7 页，满足“4 页以上”的要求；"
+                "给出自动与手工两种实现，并额外完成 64 位 ret2csu 与 32 位 SROP（共 10 次验证通过）；高级专题正文约 8 页，满足“4 页以上”的要求；"
                 "提供演示视频、源码、报告与 Git 记录。")
     H.para(doc, "加分项方面：选择难度更高的高级题而非中级题；额外实现自动化验证框架与两套可复现环境；"
                 "报告包含原理推导、踩坑记录与方法论总结；仓库保留逐文件提交历史，便于评阅。")

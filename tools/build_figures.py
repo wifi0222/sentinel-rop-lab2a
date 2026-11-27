@@ -202,7 +202,7 @@ def term_png(lines: list[str], out: Path, width_chars: int = 96,
 
 def screenshots() -> None:
     order = ["ret2text", "ret2shellcode", "ret2syscall", "ret2libc1",
-             "ret2libc2", "ret2libc3", "ret2dlresolve", "ret2dlresolve_manual", "libc_matching", "ret2csu"]
+             "ret2libc2", "ret2libc3", "ret2dlresolve", "ret2dlresolve_manual", "libc_matching", "ret2csu", "srop"]
     for name in order:
         path = TRANS / f"{name}.txt"
         if not path.is_file():
@@ -222,6 +222,7 @@ def screenshots() -> None:
         special = {
             "libc_matching": "python3 src/verify/verify_libc.py",
             "ret2csu": "python3 src/verify/verify_ret2csu.py",
+            "srop": "python3 src/verify/verify_srop.py",
         }
         cmd = special.get(name, f"python3 src/verify/verify_all.py {name}")
         head = [f"$ {cmd}"]

@@ -1,0 +1,13 @@
+== SROP (sigreturn-oriented programming) verification ==
+
+sigreturn restores          = 1
+execve('/bin/sh') executed  = True
+marker in output            = True
+errors                      = []
+
+This time, no system() and NO SHELLCODE!!!
+What do you plan to do?
+/bin/sh: 0: can't access tty; job control turned off
+$ PWNED_srop
+SHELL_/bin/sh
+

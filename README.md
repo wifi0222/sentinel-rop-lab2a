@@ -9,7 +9,7 @@
 |---|---|
 | `bin/` | 7 个目标 ELF、`libc.so.6`、`ld-linux.so.2`、`SHA256SUMS` |
 | `src/basic/` | ret2text / ret2shellcode / ret2syscall / ret2libc1-3 |
-| `src/advanced/` | ret2dlresolve（2015-XDCTF-pwn200，自动 + 手工）、ret2csu（64 位） |
+| `src/advanced/` | ret2dlresolve（2015-XDCTF-pwn200，自动 + 手工）、ret2csu（64 位）、SROP |
 | `src/common/` | 常量（`targets.py`）与 pwntools 封装（`pwnkit.py`） |
 | `src/verify/` | Qiling 用户态仿真验证框架 |
 | `src/run_all.py` | 原生 Linux 一键验证 |
@@ -31,6 +31,7 @@ python3 env/make_rootfs.py          # 下载 Ubuntu 16.04 i386 rootfs（约 140 
 python3 src/verify/verify_all.py    # 八个 32 位用例全部执行并断言
 python3 env/make_rootfs.py --arch amd64
 python3 src/verify/verify_ret2csu.py  # 64 位 ret2csu
+python3 src/verify/verify_srop.py     # 32 位 SROP
 python3 src/verify/verify_libc.py     # libc 版本匹配实验
 
 # 3) 单题
