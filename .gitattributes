@@ -1,0 +1,22 @@
+# keep scripts and Python sources LF on every platform
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.bat text eol=crlf
+
+# binary assets
+*.png binary
+*.jpg binary
+*.mp4 binary
+*.pdf binary
+*.docx binary
+*.zip binary
+*.so.6 binary
+*.so.2 binary
+ret2text binary
+ret2shellcode binary
+ret2syscall binary
+ret2libc1 binary
+ret2libc2 binary
+ret2libc3 binary
+main_partial_relro_32 binary
